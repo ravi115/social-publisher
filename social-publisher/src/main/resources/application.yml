@@ -13,6 +13,8 @@ spring:
     max-request-size: 510MB
 server:
   port: ${PORT:8080}
+  # Must match the WAR name used on Tomcat (social-publisher.war).
+  servlet.context-path: /social-publisher
 springdoc:
   swagger-ui:
     path: /swagger-ui.html
@@ -21,7 +23,7 @@ springdoc:
 app:
   api-key: ${APP_API_KEY}
   encryption-key: ${APP_ENCRYPTION_KEY}
-  redirect-base: ${OAUTH_REDIRECT_BASE:http://localhost:8080}
+  redirect-base: ${OAUTH_REDIRECT_BASE:http://localhost:8080/social-publisher}
   work-dir: ${APP_WORK_DIR:${java.io.tmpdir}/social-publisher}
   youtube:
     client-id: ${YOUTUBE_CLIENT_ID:}

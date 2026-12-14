@@ -1,16 +1,24 @@
 # social-publisher
-Gradle multi-module Spring Boot 4.2 / Java 25. Read `docs/architecture.md` and agree design changes with the user before coding.
+Publishes to YouTube, LinkedIn and Instagram. Gradle multi-module Spring Boot 4.2 / Java 25, deployed as a WAR on Tomcat. Requirements: `docs/prd.md`.
+
+## Working agreement
+- Review design with the owner before coding: give pros, cons and what could be better.
+- After a verified change, commit and push.
+- Keep `docs/` current: record each new requirement in the matching file.
+
+## Layout
+- The Gradle project is `social-publisher/`, with its modules inside it. Run Gradle and Docker there.
+- Base package `com.socialpublisher.cloud` (`.api`, `.impl`, `.rest`, `.mcp`). `rest` and `mcp` never depend on `impl`.
+- Context path `/social-publisher` on every endpoint.
 
 ## Commands
-- The Gradle project is `social-publisher/`; run Gradle and Docker commands there.
-- Build and test: `gradle build` (needs Docker; there is no wrapper). Produces the WAR.
-- Image (after the build): `docker build -t social-publisher:local .`
+- `gradle build` (needs Docker for tests; no Gradle wrapper) produces `build/libs/social-publisher-<buildNo>.war`
+- `docker build -t social-publisher:local .` packages that WAR
 
 ## Rules
-- `rest` and `mcp` depend on `api`, never `impl`.
-- Base package `com.socialpublisher.cloud`; database changes are add-only (`docs/database.md`).
-- Versions in `gradle.properties`, dependencies in `dependencies.gradle`.
+- Do not add back: `.env.example`, `CONTRIBUTING.md`, a Compose-based install, the Gradle wrapper, `scripts/`, `design-system/`, `aws/`.
+- Database changes are add-only, no Flyway (`docs/database.md`).
 - Keep `social-publisher.yaml` in step with the controllers.
-- Never log or return tokens. Never retry a publish automatically.
-- Always send YouTube `privacyStatus`.
-- Do not publish to a real account or push an image without the user's go-ahead.
+- Never log or return tokens. Never retry a publish automatically. Always send YouTube `privacyStatus`.
+- Docker Hub credentials are shell variables `docker_username` and `docker_password`; never commit them.
+- Do not publish to a real account or push an image without the owner's go-ahead.

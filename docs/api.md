@@ -1,4 +1,17 @@
 # API
-The contract is `rest-base/src/main/resources/social-publisher.yaml`, served at `/social-publisher.yaml` and shown in `/swagger-ui.html`. It is maintained by hand: change it together with the controllers.
+Base URL: `http://localhost:8080/social-publisher`
 
-`/api/**` needs the `X-API-Key` header. `/connect/{platform}` is opened in the browser.
+- Swagger UI: `/social-publisher/swagger-ui.html`
+- Contract: `rest-base/src/main/resources/social-publisher.yaml`, served at `/social-publisher/social-publisher.yaml`. It is maintained by hand: change it with the controllers.
+
+| Method | Path (after the base URL) | Purpose |
+|--------|---------------------------|---------|
+| GET | `/connect/{platform}` | Start login, in the browser |
+| GET | `/callback/{platform}` | Login return |
+| GET | `/api/accounts` | List accounts |
+| PUT | `/api/accounts/{platform}/token` | Connect with a pasted token |
+| DELETE | `/api/accounts/{id}` | Disconnect |
+| POST | `/api/posts` | Publish (multipart) |
+| GET | `/api/posts`, `/api/posts/{id}` | Status and history |
+
+`/api/**` needs the `X-API-Key` header. Platforms: `youtube`, `linkedin`, `instagram`.

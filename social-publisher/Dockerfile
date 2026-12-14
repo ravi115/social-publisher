@@ -10,11 +10,11 @@ RUN sed -i '/AccessLogValve/,/\/>/d' conf/server.xml \
     && mkdir -p /data \
     && chown -R app /data logs temp work webapps conf
 
-COPY --chown=app build/libs/social-publisher-*.war webapps/ROOT.war
+COPY --chown=app build/libs/social-publisher-*.war webapps/social-publisher.war
 
 ENV DB_DIR=/data
 VOLUME /data
 USER app
 EXPOSE 8080
-HEALTHCHECK --interval=30s --start-period=40s CMD curl -fs http://localhost:8080/actuator/health || exit 1
+HEALTHCHECK --interval=30s --start-period=40s CMD curl -fs http://localhost:8080/social-publisher/actuator/health || exit 1
 CMD ["catalina.sh", "run"]

@@ -4,3 +4,4 @@
 - Split into Gradle modules; API contract moved to `rest-base`.
 - JPA with H2 by default (PostgreSQL, MySQL); Flyway removed. WAR on a Tomcat image. Base package `com.socialpublisher.cloud`.
 - MIT license; GitHub Pages login redirect; pasted Instagram tokens are renewed.
+- Context path `/social-publisher`; requirements and low level design documented.

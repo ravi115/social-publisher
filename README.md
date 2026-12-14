@@ -15,10 +15,10 @@ echo "Save these:" && env | grep ^APP_
 docker run -d -p 127.0.0.1:8080:8080 -v social-publisher-data:/data \
   -e APP_API_KEY -e APP_ENCRYPTION_KEY social-publisher:local
 ```
-Then add your platform client IDs and secrets as described in [docs/docker.md](docs/docker.md) and open http://localhost:8080/swagger-ui.html.
+Then add your platform client IDs and secrets as described in [docs/docker.md](docs/docker.md) and open http://localhost:8080/social-publisher/swagger-ui.html.
 
 ## Docs
-[Requirements](docs/prd.md) · [Architecture](docs/architecture.md) · [Database](docs/database.md) · [Docker](docs/docker.md) · [API](docs/api.md) · [Security](docs/security.md)
+[Requirements](docs/prd.md) · [Architecture](docs/architecture.md) · [Low level design](docs/lld.md) · [Database](docs/database.md) · [Docker](docs/docker.md) · [API](docs/api.md) · [Security](docs/security.md)
 
 ## License
 [MIT](LICENSE). Each platform's own API terms apply to what you publish.

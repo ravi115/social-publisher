@@ -1,5 +1,7 @@
 # Database
 
+Requirement: built-in H2, portable to other relational databases, schema created and updated at startup.
+
 JPA/Hibernate with `ddl-auto=update`; no Flyway and no SQL scripts.
 
 | Database | How | Tested |

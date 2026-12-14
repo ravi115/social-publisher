@@ -1,23 +1,34 @@
 # Product requirements
 
 ## Purpose
-One self-hosted service, shipped as a Docker image, that publishes to YouTube, LinkedIn and Instagram.
+An extensible, self-hosted service that publishes content to YouTube, LinkedIn and Instagram. It signs you in on each platform, stores the tokens in a database and ships as a Docker image that others can fork and install.
 
-## Agreed requirements
-| Requirement | Status |
-|-------------|--------|
-| One image tag that runs on x86 and ARM | Dockerfile ready; multi-platform publish not done |
-| Tomcat image from a WAR ([docker.md](docker.md)) | Done |
-| Runs with `docker run` alone; Compose is an optional extra | Done (needs two secrets) |
-| H2 by default; PostgreSQL and MySQL supported | Done |
-| Platform client ID and secret from environment variables or the API | Environment only |
-| Free login without cloud resources: `localhost`, a pasted token, or the GitHub Pages redirect | Done, not tried against a real platform |
-| R2/S3 is needed only when uploading, never to start the service | Optional today, read from environment |
-| MCP server | Empty module |
+## Requirements
+| # | Requirement | Status |
+|---|-------------|--------|
+| R1 | Publish to Instagram, YouTube and LinkedIn; adding a platform is easy | Built; not tried against real platforms |
+| R2 | Sign in on the platform's page; tokens stored in the database | Built |
+| R3 | Java Spring Boot with working Swagger documentation | Done |
+| R4 | Every endpoint under the context path `/social-publisher` | Done |
+| R5 | Multi-module Gradle layout and base package ([architecture](architecture.md)) | Done |
+| R6 | Build produces `social-publisher-<buildNo>.war`, build number always increasing | Done |
+| R7 | Tomcat Docker image from that WAR ([docker.md](docker.md)) | Done |
+| R8 | The image is independent: `docker run` is enough; Compose only as an optional extra | Done; no Compose file yet |
+| R9 | One generic image tag for any machine | Dockerfile ready; not published |
+| R10 | The registry page says what the image does and what it needs | Label and docker.md done; Docker Hub page not published |
+| R11 | Built-in H2; portable to other relational databases; schema created and updated at startup; no Flyway ([database](database.md)) | Done for H2, PostgreSQL, MySQL |
+| R12 | Platform keys from Docker environment variables, never from a project `.env` file | Done |
+| R13 | Alternatively set the keys once through a Swagger API, without needing Redis | Not built |
+| R14 | R2/S3 details are input for an upload, never needed to start the service | Partly: still environment variables |
+| R15 | Free login with no cloud resources to create (no AWS Lambda) | Done ([architecture](architecture.md)) |
+| R16 | Public repository, MIT license, installable from a fork | License done; visibility to be changed on GitHub |
+| R17 | Project skills and documents in `.claude/` and `docs/`, including product, architecture and low level design | Done |
+| R18 | Styled HTML from the design documents using the UI/UX Pro Max skill | Skill installed; no HTML generated at present |
+| R19 | MCP interface | Empty module |
 
 ## Out of scope for now
 Scheduling, LinkedIn company pages, carousels, stories, multiple users.
 
 ## Open questions
-- R2/S3 details: sent with each upload request, or saved once through the API? A presigned link passed as `mediaUrl` already works with no storage settings.
-- Docker Hub repository name, and public or private.
+- R14: are R2/S3 details sent with each upload, or saved once through the API? A presigned link passed as `mediaUrl` already works with no storage settings.
+- Docker Hub repository name.
