@@ -13,6 +13,11 @@ public interface PlatformAdapter {
 
     TokenSet refresh(TokenSet current);
 
+    /** Turns a token pasted from a developer dashboard into a stored token set. */
+    default TokenSet adopt(String accessToken) {
+        return new TokenSet(accessToken, null, null);
+    }
+
     Profile profile(TokenSet tokens);
 
     /** Rejects unsupported input before anything is sent. Throws IllegalArgumentException. */

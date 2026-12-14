@@ -26,12 +26,16 @@ flowchart TD
 ## Login
 `/connect/{platform}` sends the browser to the platform. The callback returns to the app, which exchanges the code and stores encrypted tokens.
 
-## HTTPS callback (planned)
-1. `OAUTH_REDIRECT_BASE` is an HTTPS URL: use it, no Lambda.
-2. Otherwise, if AWS credentials are present: create a Lambda Function URL that redirects the browser to the app.
-3. Otherwise: `http://localhost:8080`. Instagram will not accept this.
+## Redirect address
+`OAUTH_REDIRECT_BASE` + `/callback/{platform}` is registered in each developer app. No cloud resources are needed.
 
-The Lambda option needs IAM rights to create a function and its role, and an app address the browser can reach (not `localhost` on a remote VM).
+| Choice | Use when |
+|--------|----------|
+| `http://localhost:8080` (default) | The platform accepts it (YouTube does) |
+| Paste a dashboard token (`PUT /api/accounts/{platform}/token`) | Connecting your own account |
+| `https://ravi115.github.io/social-publisher` | The platform insists on HTTPS |
+
+The GitHub Pages pages (`docs/callback/`) only forward the browser to `localhost:8080`. The login code appears in GitHub's request logs; it is single use and useless without your client secret. On a remote VM, reach the app through `ssh -L 8080:localhost:8080`. Forks should publish their own pages.
 
 ## Packaging
 Gradle builds `social-publisher-<buildNo>.war`; the [Docker image](docker.md) deploys it on Tomcat. Base package: `com.socialpublisher.cloud`, with `.api`, `.impl`, `.rest` and `.mcp` per module.

@@ -4,11 +4,14 @@ import com.socialpublisher.cloud.api.Profile;
 import com.socialpublisher.cloud.api.PublishCommand;
 import com.socialpublisher.cloud.api.TokenSet;
 import com.socialpublisher.cloud.impl.config.AppProperties;
+import static org.hamcrest.Matchers.startsWith;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withBadRequest;
 
 import java.net.URI;
 import java.nio.file.Files;
@@ -41,6 +44,20 @@ class AdapterTest {
                 new Profile("c", "n"), new PublishCommand("Title", null, null, false, video, "video/mp4", null));
 
         assertEquals("abc123", id);
+        server.verify();
+    }
+
+    @Test
+    void aPastedInstagramTokenThatCannotBeRenewedYetStillGetsAnExpiry() {
+        var builder = RestClient.builder();
+        var server = MockRestServiceServer.bindTo(builder).build();
+        server.expect(requestTo(startsWith("https://graph.instagram.com/access_token"))).andRespond(withBadRequest());
+        server.expect(requestTo(startsWith("https://graph.instagram.com/refresh_access_token"))).andRespond(withBadRequest());
+
+        TokenSet tokens = new InstagramAdapter(builder.build(), properties).adopt("pasted");
+
+        assertEquals("pasted", tokens.accessToken());
+        assertNotNull(tokens.expiresAt());
         server.verify();
     }
 

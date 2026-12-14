@@ -14,12 +14,17 @@ import java.time.Instant;
 import java.util.Base64;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
 @Service
 public class AccountService implements AccountOperations {
+    private static final Logger log = LoggerFactory.getLogger(AccountService.class);
     private final java.util.Map<Platform, PlatformAdapter> adapters;
     private final AccountRepository accounts;
     private final OAuthStateRepository states;
@@ -76,15 +81,30 @@ public class AccountService implements AccountOperations {
 
     /** For tokens generated in a platform's developer dashboard. */
     public Account connectWithToken(Platform platform, String accessToken) {
-        TokenSet tokens = new TokenSet(accessToken, null, null);
-        return accounts.get(accounts.save(platform, adapter(platform).profile(tokens), tokens));
+        PlatformAdapter adapter = adapter(platform);
+        TokenSet tokens = adapter.adopt(accessToken);
+        return accounts.get(accounts.save(platform, adapter.profile(tokens), tokens));
+    }
+
+    /** Instagram tokens die after 60 days unused, so renew them even when nothing is being published. */
+    @Scheduled(initialDelay = 1, fixedDelay = 24 * 60, timeUnit = TimeUnit.MINUTES)
+    void keepTokensAlive() {
+        for (Account account : accounts.findAll()) {
+            if (account.platform() != Platform.INSTAGRAM) continue;
+            try {
+                freshTokens(account.id());
+            } catch (RuntimeException e) {
+                // The message can contain the request URL and so the token: log the type only.
+                log.warn("Could not refresh account {}: {}", account.id(), e.getClass().getSimpleName());
+            }
+        }
     }
 
     /** Returns a usable token, refreshing and saving it when it is close to expiry. */
     public TokenSet freshTokens(UUID accountId) {
         Account account = accounts.get(accountId);
         TokenSet tokens = accounts.tokens(accountId);
-        Duration margin = account.platform() == Platform.INSTAGRAM ? Duration.ofDays(7) : Duration.ofMinutes(5);
+        Duration margin = account.platform() == Platform.INSTAGRAM ? Duration.ofDays(30) : Duration.ofMinutes(5);
         if (tokens.expiresAt() == null || tokens.expiresAt().isAfter(Instant.now().plus(margin))) return tokens;
         TokenSet refreshed = adapter(account.platform()).refresh(tokens);
         accounts.save(account.platform(),

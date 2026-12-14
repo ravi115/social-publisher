@@ -29,7 +29,7 @@ Swagger UI: http://localhost:8080/swagger-ui.html
 | `APP_API_KEY` | Yes | Value callers send as `X-API-Key` |
 | `APP_ENCRYPTION_KEY` | Yes | `openssl rand -base64 32`. Losing it makes stored tokens unreadable |
 | `YOUTUBE_`, `LINKEDIN_`, `INSTAGRAM_` + `CLIENT_ID`, `CLIENT_SECRET` | Per platform used | Developer app credentials |
-| `OAUTH_REDIRECT_BASE` | If not `http://localhost:8080` | Address the platforms redirect to |
+| `OAUTH_REDIRECT_BASE` | If not `http://localhost:8080` | Address the platforms redirect to (see [architecture](architecture.md)) |
 | `DB_URL`, `DB_USER`, `DB_PASSWORD` | No | External database instead of H2 |
 | `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_REGION` | No | Staging for Instagram file uploads |
 

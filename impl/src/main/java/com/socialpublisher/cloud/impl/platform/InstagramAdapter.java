@@ -7,11 +7,14 @@ import com.socialpublisher.cloud.api.PublishCommand;
 import com.socialpublisher.cloud.api.TokenSet;
 import com.socialpublisher.cloud.impl.config.AppProperties;
 import java.net.URI;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Map;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientResponseException;
 import org.springframework.web.util.UriComponentsBuilder;
 
 /** Instagram API with Instagram Login. Instagram downloads the media from a public URL. */
@@ -57,6 +60,24 @@ public class InstagramAdapter implements PlatformAdapter {
     public TokenSet refresh(TokenSet current) {
         return Http.tokens(get(GRAPH + "/refresh_access_token",
                 Http.form("grant_type", "ig_refresh_token", "access_token", current.accessToken())), null);
+    }
+
+    /**
+     * A pasted token may be short or long lived. Try to exchange it, then to refresh it. A long lived token
+     * younger than 24 hours allows neither, so it is taken to have its full 60 days left.
+     */
+    @Override
+    public TokenSet adopt(String accessToken) {
+        try {
+            return Http.tokens(get(GRAPH + "/access_token", Http.form("grant_type", "ig_exchange_token",
+                    "client_secret", client.clientSecret(), "access_token", accessToken)), null);
+        } catch (RestClientResponseException notShortLived) {
+            try {
+                return refresh(new TokenSet(accessToken, null, null));
+            } catch (RestClientResponseException tooNewToRefresh) {
+                return new TokenSet(accessToken, null, Instant.now().plus(Duration.ofDays(60)));
+            }
+        }
     }
 
     public Profile profile(TokenSet tokens) {
