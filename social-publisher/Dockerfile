@@ -10,7 +10,7 @@ RUN sed -i '/AccessLogValve/,/\/>/d' conf/server.xml \
     && mkdir -p /data \
     && chown -R app /data logs temp work webapps conf
 
-COPY --chown=app social-publisher/build/libs/social-publisher-*.war webapps/ROOT.war
+COPY --chown=app build/libs/social-publisher-*.war webapps/ROOT.war
 
 ENV DB_DIR=/data
 VOLUME /data

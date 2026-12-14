@@ -10,7 +10,8 @@ Part of the [product requirements](prd.md).
 
 ## Build
 ```bash
-gradle build                       # social-publisher/build/libs/social-publisher-<buildNo>.war
+cd social-publisher                # the Gradle project
+gradle build                       # build/libs/social-publisher-<buildNo>.war
 docker build -t social-publisher:local .
 ```
 `buildNo` is a UTC timestamp (`yyyyMMddHHmmss`); CI can pass `-PbuildNo=42`.

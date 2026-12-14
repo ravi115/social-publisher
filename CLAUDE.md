@@ -2,6 +2,7 @@
 Gradle multi-module Spring Boot 4.2 / Java 25. Read `docs/architecture.md` and agree design changes with the user before coding.
 
 ## Commands
+- The Gradle project is `social-publisher/`; run Gradle and Docker commands there.
 - Build and test: `gradle build` (needs Docker; there is no wrapper). Produces the WAR.
 - Image (after the build): `docker build -t social-publisher:local .`
 

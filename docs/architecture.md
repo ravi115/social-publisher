@@ -14,7 +14,7 @@ flowchart TD
 
 | Module | Contains |
 |--------|----------|
-| `social-publisher` | Main class, `application.yml`, end-to-end test |
+| `social-publisher` (Gradle root) | Main class, `application.yml`, end-to-end tests, WAR |
 | `api` | Interfaces and domain types |
 | `impl` | Platform adapters, services, storage, database |
 | `rest` | Controllers, error mapping, API key filter |

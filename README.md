@@ -7,7 +7,7 @@ Publish to YouTube, LinkedIn and Instagram through one API, from your own machin
 Needs JDK 25, Gradle 9.8 and Docker (the build's tests use it).
 
 ```bash
-git clone https://github.com/ravi115/social-publisher.git && cd social-publisher
+git clone https://github.com/ravi115/social-publisher.git && cd social-publisher/social-publisher   # the Gradle project
 gradle build
 docker build -t social-publisher:local .
 export APP_API_KEY=$(openssl rand -hex 24) APP_ENCRYPTION_KEY=$(openssl rand -base64 32)

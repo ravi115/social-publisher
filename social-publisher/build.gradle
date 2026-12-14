@@ -1,5 +1,41 @@
-apply plugin: 'org.springframework.boot'
-apply plugin: 'war'
+// The root project is the application itself; the folders beside src/ are its modules.
+plugins {
+    id 'org.springframework.boot' version "${springBootVersion}"
+    id 'war'
+}
+
+apply from: 'dependencies.gradle'
+
+allprojects {
+    apply plugin: 'java-library'
+
+    group = rootProject.group
+    version = rootProject.version
+
+    repositories {
+        mavenCentral()
+    }
+
+    java {
+        toolchain {
+            languageVersion = JavaLanguageVersion.of(javaVersion as int)
+        }
+    }
+
+    dependencies {
+        implementation platform(rootProject.libs.bom)
+        testImplementation rootProject.libs.test
+        testRuntimeOnly rootProject.libs.junitLauncher
+    }
+
+    tasks.withType(JavaCompile).configureEach {
+        options.compilerArgs << '-parameters'
+    }
+
+    tasks.named('test') {
+        useJUnitPlatform()
+    }
+}
 
 dependencies {
     implementation project(':impl')

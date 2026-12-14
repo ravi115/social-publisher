@@ -1,3 +1,0 @@
-rootProject.name = 'social-publisher-parent'
-
-include 'social-publisher', 'api', 'impl', 'rest', 'rest-base', 'mcp'
