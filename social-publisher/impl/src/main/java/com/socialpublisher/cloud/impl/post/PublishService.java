@@ -21,6 +21,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
@@ -66,7 +67,10 @@ public class PublishService implements PublishOperations {
         if (idempotencyKey != null) {
             if (idempotencyKey.length() > 255) throw new IllegalArgumentException("Idempotency-Key is over 255 characters");
             var existing = posts.findByKey(idempotencyKey);
-            if (existing.isPresent()) return existing.get();
+            if (existing.isPresent()) {
+                log.info("Idempotency key already used by post {}", existing.get().id());
+                return existing.get();
+            }
         }
         Account account = accounts.get(request.accountId());
         PlatformAdapter adapter = accountService.adapter(account.platform());
@@ -93,6 +97,7 @@ public class PublishService implements PublishOperations {
             if (!posts.insert(id, account.id(), idempotencyKey, request.title(), request.caption())) {
                 return posts.findByKey(idempotencyKey).orElseThrow();
             }
+            log.info("Accepted post {} for {} account {} (type {})", id, account.platform(), account.id(), type);
             Path owned = file;
             executor.submit(() -> run(id, account, adapter, command, needsUrl, owned));
             handedOff = true;
@@ -106,7 +111,9 @@ public class PublishService implements PublishOperations {
 
     private void run(UUID id, Account account, PlatformAdapter adapter, PublishCommand command, boolean needsUrl, Path file) {
         String stagedKey = null;
+        MDC.put("postId", id.toString());
         try {
+            log.info("Publishing to {}", account.platform());
             if (needsUrl) {
                 var staged = storage.stage(file, command.contentType());
                 stagedKey = staged.key();
@@ -116,19 +123,27 @@ public class PublishService implements PublishOperations {
             String externalId = adapter.publish(accountService.freshTokens(account.id()),
                     new Profile(account.externalId(), account.displayName()), command);
             posts.published(id, externalId);
+            log.info("Published to {} as {}", account.platform(), externalId);
         } catch (RestClientResponseException e) {
             // Status and body only: request URLs can carry tokens.
-            fail(id, "HTTP " + e.getStatusCode().value() + ": " + e.getResponseBodyAsString());
+            fail(id, "HTTP " + e.getStatusCode().value() + ": " + e.getResponseBodyAsString(), e);
         } catch (Exception e) {
-            fail(id, e instanceof IllegalStateException ? e.getMessage() : e.getClass().getSimpleName());
+            fail(id, e instanceof IllegalStateException ? e.getMessage() : e.getClass().getSimpleName(), e);
         } finally {
-            if (stagedKey != null) storage.delete(stagedKey);
+            if (stagedKey != null) {
+                try {
+                    storage.delete(stagedKey);
+                } catch (RuntimeException e) {
+                    log.warn("Could not delete staged media {}", stagedKey, e);
+                }
+            }
             delete(file);
+            MDC.remove("postId");
         }
     }
 
-    private void fail(UUID id, String error) {
-        log.warn("Post {} failed: {}", id, error);
+    private void fail(UUID id, String error, Exception cause) {
+        log.error("Post {} failed: {}", id, error, cause);
         posts.failed(id, error);
     }
 
@@ -137,7 +152,7 @@ public class PublishService implements PublishOperations {
         try {
             Files.deleteIfExists(file);
         } catch (IOException e) {
-            log.warn("Could not delete temporary file {}", file);
+            log.warn("Could not delete temporary file {}", file, e);
         }
     }
 }

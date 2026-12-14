@@ -1,5 +1,7 @@
 package com.socialpublisher.cloud.impl.platform;
 
+import org.slf4j.LoggerFactory;
+import org.slf4j.Logger;
 import com.socialpublisher.cloud.api.Platform;
 import com.socialpublisher.cloud.api.PlatformAdapter;
 import com.socialpublisher.cloud.api.Profile;
@@ -20,6 +22,7 @@ import org.springframework.web.util.UriComponentsBuilder;
 
 @Component
 public class YouTubeAdapter implements PlatformAdapter {
+    private static final Logger log = LoggerFactory.getLogger(YouTubeAdapter.class);
     private static final String TOKEN_URL = "https://oauth2.googleapis.com/token";
     private final RestClient http;
     private final AppProperties.Client client;
@@ -96,6 +99,7 @@ public class YouTubeAdapter implements PlatformAdapter {
                 "snippet", Map.of("title", command.title(), "description", command.caption() == null ? "" : command.caption()),
                 "status", Map.of("privacyStatus", command.privacy() == null ? "private" : command.privacy(),
                         "selfDeclaredMadeForKids", command.madeForKids()));
+        log.info("Starting YouTube upload of {} bytes", size);
         URI session = http.post()
                 .uri("https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status")
                 .headers(h -> {
@@ -106,6 +110,7 @@ public class YouTubeAdapter implements PlatformAdapter {
                 .contentType(MediaType.APPLICATION_JSON).body(metadata)
                 .retrieve().toBodilessEntity().getHeaders().getLocation();
         if (session == null) throw new IllegalStateException("YouTube did not return an upload address");
+        log.info("Sending video to YouTube");
         Map<?, ?> video = http.put().uri(session)
                 .headers(h -> h.setBearerAuth(tokens.accessToken()))
                 .contentType(MediaType.parseMediaType(command.contentType()))

@@ -49,3 +49,6 @@ The Docker Hub overview page should repeat the Run section above.
 ## Choices
 - Tomcat's access log is off, because it would record OAuth login codes.
 - The container runs as a non-root user and reports health at `/social-publisher/actuator/health`.
+
+## Logs
+All logs go to `docker logs social-publisher`: one line per request with a request id, publishing steps with a post id, and full stack traces for errors. Tokens, secrets, login codes and signed-URL values are masked. Change the level with `LOGGING_LEVEL_COM_SOCIALPUBLISHER=DEBUG`.

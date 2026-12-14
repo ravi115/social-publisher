@@ -37,3 +37,6 @@ Scheduling, LinkedIn company pages, carousels, stories, multiple users.
 ## Open questions
 - R14: are R2/S3 details sent with each upload, or saved once through the API? A presigned link passed as `mediaUrl` already works with no storage settings.
 - Docker Hub repository name.
+
+## Logging
+Proper logs everywhere, with stack traces for errors, and no secrets in them ([docker.md](docker.md)).

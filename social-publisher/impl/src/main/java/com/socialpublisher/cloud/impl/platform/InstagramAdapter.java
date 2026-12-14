@@ -1,5 +1,7 @@
 package com.socialpublisher.cloud.impl.platform;
 
+import org.slf4j.LoggerFactory;
+import org.slf4j.Logger;
 import com.socialpublisher.cloud.api.Platform;
 import com.socialpublisher.cloud.api.PlatformAdapter;
 import com.socialpublisher.cloud.api.Profile;
@@ -20,6 +22,7 @@ import org.springframework.web.util.UriComponentsBuilder;
 /** Instagram API with Instagram Login. Instagram downloads the media from a public URL. */
 @Component
 public class InstagramAdapter implements PlatformAdapter {
+    private static final Logger log = LoggerFactory.getLogger(InstagramAdapter.class);
     private static final String GRAPH = "https://graph.instagram.com";
     private final RestClient http;
     private final AppProperties.Client client;
@@ -72,9 +75,11 @@ public class InstagramAdapter implements PlatformAdapter {
             return Http.tokens(get(GRAPH + "/access_token", Http.form("grant_type", "ig_exchange_token",
                     "client_secret", client.clientSecret(), "access_token", accessToken)), null);
         } catch (RestClientResponseException notShortLived) {
+            log.info("Token could not be exchanged, trying a refresh", notShortLived);
             try {
                 return refresh(new TokenSet(accessToken, null, null));
             } catch (RestClientResponseException tooNewToRefresh) {
+                log.warn("Token could not be refreshed, assuming 60 days remain", tooNewToRefresh);
                 return new TokenSet(accessToken, null, Instant.now().plus(Duration.ofDays(60)));
             }
         }
@@ -105,7 +110,9 @@ public class InstagramAdapter implements PlatformAdapter {
         } else {
             container.add("image_url", command.mediaUrl());
         }
+        log.info("Creating Instagram {} container", command.isVideo() ? "reel" : "image");
         String creationId = Http.string(post(base + account.externalId() + "/media", container), "id");
+        log.info("Waiting for Instagram to process container {}", creationId);
         Http.await("Instagram media processing", () -> {
             Object status = get(base + creationId, Http.form("fields", "status_code", "access_token", tokens.accessToken()))
                     .get("status_code");

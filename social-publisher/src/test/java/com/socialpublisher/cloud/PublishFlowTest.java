@@ -8,11 +8,17 @@ import com.socialpublisher.cloud.impl.post.PostRepository;
 import com.socialpublisher.cloud.impl.account.AccountService;
 import com.socialpublisher.cloud.impl.post.PublishService;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 import java.net.URI;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.slf4j.LoggerFactory;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -27,6 +33,7 @@ import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
 /** Real database (H2 here), faked YouTube: connect, upload, and repeat with the same idempotency key. */
+@ExtendWith(OutputCaptureExtension.class)
 @SpringBootTest(properties = {"DB_URL=jdbc:h2:mem:flow;DB_CLOSE_DELAY=-1", "APP_API_KEY=test",
         "APP_ENCRYPTION_KEY=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
         "YOUTUBE_CLIENT_ID=id", "YOUTUBE_CLIENT_SECRET=secret"})
@@ -54,6 +61,16 @@ class PublishFlowTest {
     @Autowired PostRepository posts;
     @Autowired JdbcClient jdbc;
     @Autowired MockRestServiceServer server;
+
+    @Test
+    void secretsAreMaskedInMessagesAndStackTraces(CapturedOutput output) {
+        LoggerFactory.getLogger(PublishFlowTest.class).error("GET /x?access_token=SECRET1&code=SECRET2 Bearer SECRET3",
+                new IllegalStateException("body {\"refresh_token\": \"SECRET4\"} X-Amz-Signature=SECRET5"));
+
+        assertFalse(output.getAll().contains("SECRET"));
+        assertTrue(output.getAll().contains("java.lang.IllegalStateException"));
+        assertTrue(output.getAll().contains("at com.socialpublisher"));
+    }
 
     @Test
     void connectsPublishesAndDoesNotPostTwice() throws Exception {

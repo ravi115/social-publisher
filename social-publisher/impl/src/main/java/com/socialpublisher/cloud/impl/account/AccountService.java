@@ -39,6 +39,8 @@ public class AccountService implements AccountOperations {
         this.states = states;
         this.posts = posts;
         this.redirectBase = properties.redirectBase().replaceAll("/+$", "");
+        log.info("Redirect base {}; configured platforms: {}", redirectBase,
+                adapters.stream().filter(PlatformAdapter::configured).map(PlatformAdapter::platform).toList());
     }
 
     @Override
@@ -48,6 +50,7 @@ public class AccountService implements AccountOperations {
 
     @Override
     public void disconnect(UUID accountId) {
+        log.info("Disconnecting account {}", accountId);
         posts.deleteByAccount(accountId);
         accounts.delete(accountId);
     }
@@ -67,6 +70,7 @@ public class AccountService implements AccountOperations {
         String state = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
         states.deleteExpired(Instant.now());
         states.save(new OAuthStateEntity(state, platform.name(), Instant.now().plus(Duration.ofMinutes(10))));
+        log.info("Starting {} login", platform);
         return adapter.authorizationUrl(state, redirectUri(platform));
     }
 
@@ -75,13 +79,17 @@ public class AccountService implements AccountOperations {
         int used = states.consume(state, platform.name(), Instant.now());
         if (used != 1) throw new IllegalArgumentException("Login link expired or unknown, start again");
         PlatformAdapter adapter = adapter(platform);
+        log.info("Exchanging {} login code", platform);
         TokenSet tokens = adapter.exchangeCode(code, redirectUri(platform));
-        return accounts.get(accounts.save(platform, adapter.profile(tokens), tokens));
+        Account account = accounts.get(accounts.save(platform, adapter.profile(tokens), tokens));
+        log.info("Connected {} account {} (expires {})", platform, account.id(), account.expiresAt());
+        return account;
     }
 
     /** For tokens generated in a platform's developer dashboard. */
     public Account connectWithToken(Platform platform, String accessToken) {
         PlatformAdapter adapter = adapter(platform);
+        log.info("Connecting {} with a pasted token", platform);
         TokenSet tokens = adapter.adopt(accessToken);
         return accounts.get(accounts.save(platform, adapter.profile(tokens), tokens));
     }
@@ -94,8 +102,7 @@ public class AccountService implements AccountOperations {
             try {
                 freshTokens(account.id());
             } catch (RuntimeException e) {
-                // The message can contain the request URL and so the token: log the type only.
-                log.warn("Could not refresh account {}: {}", account.id(), e.getClass().getSimpleName());
+                log.error("Could not refresh account {}", account.id(), e);
             }
         }
     }
@@ -106,6 +113,7 @@ public class AccountService implements AccountOperations {
         TokenSet tokens = accounts.tokens(accountId);
         Duration margin = account.platform() == Platform.INSTAGRAM ? Duration.ofDays(30) : Duration.ofMinutes(5);
         if (tokens.expiresAt() == null || tokens.expiresAt().isAfter(Instant.now().plus(margin))) return tokens;
+        log.info("Refreshing {} token for account {} (expires {})", account.platform(), accountId, tokens.expiresAt());
         TokenSet refreshed = adapter(account.platform()).refresh(tokens);
         accounts.save(account.platform(),
                 new Profile(account.externalId(), account.displayName()), refreshed);

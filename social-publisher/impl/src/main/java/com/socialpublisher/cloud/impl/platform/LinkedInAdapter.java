@@ -1,5 +1,7 @@
 package com.socialpublisher.cloud.impl.platform;
 
+import org.slf4j.LoggerFactory;
+import org.slf4j.Logger;
 import com.socialpublisher.cloud.api.Platform;
 import com.socialpublisher.cloud.api.PlatformAdapter;
 import com.socialpublisher.cloud.api.Profile;
@@ -25,6 +27,7 @@ import org.springframework.web.util.UriUtils;
 /** Posts to the signed-in member's personal profile (scope w_member_social). */
 @Component
 public class LinkedInAdapter implements PlatformAdapter {
+    private static final Logger log = LoggerFactory.getLogger(LinkedInAdapter.class);
     private static final String REST = "https://api.linkedin.com/rest";
     private final RestClient http;
     private final AppProperties.Client client;
@@ -98,6 +101,7 @@ public class LinkedInAdapter implements PlatformAdapter {
             post.put("content", Map.of("media",
                     command.title() == null ? Map.of("id", media) : Map.of("id", media, "title", command.title())));
         }
+        log.info("Creating LinkedIn post");
         String id = http.post().uri(REST + "/posts").headers(h -> restHeaders(h, tokens))
                 .contentType(MediaType.APPLICATION_JSON).body(post)
                 .retrieve().toBodilessEntity().getHeaders().getFirst("x-restli-id");
@@ -106,6 +110,7 @@ public class LinkedInAdapter implements PlatformAdapter {
     }
 
     private String uploadImage(TokenSet tokens, String author, PublishCommand command) {
+        log.info("Uploading image to LinkedIn");
         Map<?, ?> value = initialize(tokens, "images", Map.of("owner", author));
         http.put().uri(URI.create(Http.string(value, "uploadUrl")))
                 .headers(h -> h.setBearerAuth(tokens.accessToken()))
@@ -119,6 +124,7 @@ public class LinkedInAdapter implements PlatformAdapter {
             Map<?, ?> value = initialize(tokens, "videos", Map.of("owner", author, "fileSizeBytes", file.length(),
                     "uploadCaptions", false, "uploadThumbnail", false));
             var etags = new ArrayList<String>();
+            log.info("Uploading {} bytes of video to LinkedIn", file.length());
             for (Object item : (List<?>) value.get("uploadInstructions")) {
                 Map<?, ?> part = (Map<?, ?>) item;
                 long first = ((Number) part.get("firstByte")).longValue();
@@ -137,6 +143,7 @@ public class LinkedInAdapter implements PlatformAdapter {
                             "uploadedPartIds", etags)))
                     .retrieve().toBodilessEntity();
             URI status = URI.create(REST + "/videos/" + UriUtils.encodePathSegment(urn, StandardCharsets.UTF_8));
+            log.info("Waiting for LinkedIn to process {}", urn);
             Http.await("LinkedIn video processing", () -> {
                 Object state = http.get().uri(status).headers(h -> restHeaders(h, tokens))
                         .retrieve().body(Map.class).get("status");
