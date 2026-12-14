@@ -1,6 +1,11 @@
 # social-publisher
 Publishes to YouTube, LinkedIn and Instagram. Gradle multi-module Spring Boot 4.2 / Java 25, deployed as a WAR on Tomcat. Requirements: `docs/prd.md`.
 
+## Design rules (mandatory)
+- Uniform and generic: every platform follows the same configuration, login flow and redirect URL pattern. No platform gets its own workaround.
+- One redirect base for all platforms: `<public URL of the app>/callback/{platform}`.
+- Production design only. Do not propose or build shortcuts; if something cannot meet this, say so and agree the design first.
+
 ## Working agreement
 - Review design with the owner before coding: give pros, cons and what could be better.
 - After a verified change, commit and push.

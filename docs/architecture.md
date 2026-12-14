@@ -38,14 +38,20 @@ flowchart TD
 `gradle build` produces `build/libs/social-publisher-<buildNo>.war`. `buildNo` is a UTC timestamp, so it always increases without editing a file; `-PbuildNo=42` overrides it. The [Docker image](docker.md) deploys the WAR on Tomcat.
 
 ## Redirect address
-`OAUTH_REDIRECT_BASE` + `/callback/{platform}` is registered in each developer app.
+All platforms use one pattern from one setting:
 
-| Choice | Use when |
-|--------|----------|
-| `http://localhost:8080/social-publisher` (default) | The platform accepts it (YouTube does) |
-| Paste a dashboard token (`PUT /api/accounts/{platform}/token`) | Connecting your own account |
-| `https://ravi115.github.io/social-publisher` | The platform insists on HTTPS |
+```
+OAUTH_REDIRECT_BASE + /callback/{platform}
+```
 
-No cloud resources are created. The GitHub Pages pages (`docs/callback/`) only forward the browser to `localhost`; the login code appears in GitHub's request logs and is useless without your client secret. On a remote VM, use `ssh -L 8080:localhost:8080`. Forks should publish their own pages.
+In production `OAUTH_REDIRECT_BASE` is the app's own HTTPS address, for example `https://publisher.example.com/social-publisher`. Platforms are never configured with different bases.
+
+### Not yet conforming (to be decided)
+| Item | Why it breaks the design rules |
+|------|--------------------------------|
+| Default base is `http://localhost:8080/social-publisher` | Not a production address |
+| GitHub Pages redirect (`docs/callback/`) | Forwards to `localhost` and depends on the repository owner's site |
+| Pasted token (`PUT /api/accounts/{platform}/token`) | A second way to connect that bypasses the login flow |
+| Publishing queue held in memory | Only one instance can run |
 
 See [low level design](lld.md).

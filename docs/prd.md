@@ -3,6 +3,11 @@
 ## Purpose
 An extensible, self-hosted service that publishes content to YouTube, LinkedIn and Instagram. It signs you in on each platform, stores the tokens in a database and ships as a Docker image that others can fork and install.
 
+## Design rules (mandatory)
+1. The solution and code are uniform and generic. A platform's limitation is solved for all platforms the same way, never with a per-platform exception.
+2. Every platform uses the same redirect URL pattern from one setting.
+3. Production design only: no shortcuts.
+
 ## Requirements
 | # | Requirement | Status |
 |---|-------------|--------|
@@ -20,7 +25,7 @@ An extensible, self-hosted service that publishes content to YouTube, LinkedIn a
 | R12 | Platform keys from Docker environment variables, never from a project `.env` file | Done |
 | R13 | Alternatively set the keys once through a Swagger API, without needing Redis | Not built |
 | R14 | R2/S3 details are input for an upload, never needed to start the service | Partly: still environment variables |
-| R15 | Free login with no cloud resources to create (no AWS Lambda) | Done ([architecture](architecture.md)) |
+| R15 | Free login with no cloud resources to create (no AWS Lambda) | Lambda dropped; the redirect design is under review ([architecture](architecture.md)) |
 | R16 | Public repository, MIT license, installable from a fork | License done; visibility to be changed on GitHub |
 | R17 | Project skills and documents in `.claude/` and `docs/`, including product, architecture and low level design | Done |
 | R18 | Styled HTML from the design documents using the UI/UX Pro Max skill | Skill installed; no HTML generated at present |
