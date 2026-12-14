@@ -10,13 +10,11 @@ import com.socialpublisher.cloud.api.TokenSet;
 import com.socialpublisher.cloud.impl.config.AppProperties;
 import java.net.URI;
 import java.time.Duration;
-import java.time.Instant;
 import java.util.Map;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
-import org.springframework.web.client.RestClientResponseException;
 import org.springframework.web.util.UriComponentsBuilder;
 
 /** Instagram API with Instagram Login. Instagram downloads the media from a public URL. */
@@ -65,24 +63,13 @@ public class InstagramAdapter implements PlatformAdapter {
                 Http.form("grant_type", "ig_refresh_token", "access_token", current.accessToken())), null);
     }
 
-    /**
-     * A pasted token may be short or long lived. Try to exchange it, then to refresh it. A long lived token
-     * younger than 24 hours allows neither, so it is taken to have its full 60 days left.
-     */
+    public Duration refreshWindow() {
+        return Duration.ofDays(30);
+    }
+
     @Override
-    public TokenSet adopt(String accessToken) {
-        try {
-            return Http.tokens(get(GRAPH + "/access_token", Http.form("grant_type", "ig_exchange_token",
-                    "client_secret", client.clientSecret(), "access_token", accessToken)), null);
-        } catch (RestClientResponseException notShortLived) {
-            log.info("Token could not be exchanged, trying a refresh", notShortLived);
-            try {
-                return refresh(new TokenSet(accessToken, null, null));
-            } catch (RestClientResponseException tooNewToRefresh) {
-                log.warn("Token could not be refreshed, assuming 60 days remain", tooNewToRefresh);
-                return new TokenSet(accessToken, null, Instant.now().plus(Duration.ofDays(60)));
-            }
-        }
+    public boolean requiresMediaUrl() {
+        return true;
     }
 
     public Profile profile(TokenSet tokens) {
@@ -92,7 +79,7 @@ public class InstagramAdapter implements PlatformAdapter {
 
     public void validate(PublishCommand command) {
         if (command.mediaUrl() == null) {
-            throw new IllegalArgumentException("Instagram needs mediaUrl, or a file with S3/R2 storage configured");
+            throw new IllegalArgumentException("Instagram needs an image or video");
         }
         if (!command.isVideo() && !command.isImage()) throw new IllegalArgumentException("Instagram needs an image or video");
         if (command.caption() != null && command.caption().length() > 2200) {

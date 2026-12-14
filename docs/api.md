@@ -9,9 +9,10 @@ Base URL: `http://localhost:8080/social-publisher`
 | GET | `/connect/{platform}` | Start login, in the browser |
 | GET | `/callback/{platform}` | Login return |
 | GET | `/api/accounts` | List accounts |
-| PUT | `/api/accounts/{platform}/token` | Connect with a pasted token |
 | DELETE | `/api/accounts/{id}` | Disconnect |
 | POST | `/api/posts` | Publish (multipart) |
 | GET | `/api/posts`, `/api/posts/{id}` | Status and history |
 
 `/api/**` needs the `X-API-Key` header. Platforms: `youtube`, `linkedin`, `instagram`.
+
+`POST /api/posts` takes `file` or `mediaUrl` (public HTTPS), for every platform.

@@ -1,5 +1,7 @@
 package com.socialpublisher.cloud.api;
 
+import java.time.Duration;
+
 /** Implement this and annotate with @Component to add a platform. */
 public interface PlatformAdapter {
     Platform platform();
@@ -13,9 +15,12 @@ public interface PlatformAdapter {
 
     TokenSet refresh(TokenSet current);
 
-    /** Turns a token pasted from a developer dashboard into a stored token set. */
-    default TokenSet adopt(String accessToken) {
-        return new TokenSet(accessToken, null, null);
+    /** How long before expiry the token is renewed. */
+    Duration refreshWindow();
+
+    /** True when the platform downloads media from a URL instead of receiving the bytes. */
+    default boolean requiresMediaUrl() {
+        return false;
     }
 
     Profile profile(TokenSet tokens);

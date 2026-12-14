@@ -21,18 +21,18 @@ docker build -t social-publisher:local .
 ## Run
 ```bash
 docker run -d --name social-publisher -p 127.0.0.1:8080:8080 -v social-publisher-data:/data \
-  -e APP_API_KEY -e APP_ENCRYPTION_KEY \
+  -e APP_API_KEY -e APP_ENCRYPTION_KEY -e OAUTH_REDIRECT_BASE \
   -e YOUTUBE_CLIENT_ID -e YOUTUBE_CLIENT_SECRET \
   social-publisher:local
 ```
-Swagger UI: http://localhost:8080/social-publisher/swagger-ui.html
+Put a reverse proxy or load balancer with a certificate in front of port 8080. Swagger UI: `<public address>/swagger-ui.html`.
 
 | Variable | Needed | Meaning |
 |----------|--------|---------|
 | `APP_API_KEY` | Yes | Value callers send as `X-API-Key` |
 | `APP_ENCRYPTION_KEY` | Yes | `openssl rand -base64 32`. Losing it makes stored tokens unreadable |
 | `YOUTUBE_`, `LINKEDIN_`, `INSTAGRAM_` + `CLIENT_ID`, `CLIENT_SECRET` | Per platform used | Developer app credentials |
-| `OAUTH_REDIRECT_BASE` | If not `http://localhost:8080/social-publisher` | Address the platforms redirect to (see [architecture](architecture.md)) |
+| `OAUTH_REDIRECT_BASE` | Yes | Public HTTPS address of the app, ending `/social-publisher` |
 | `DB_URL`, `DB_USER`, `DB_PASSWORD` | No | External database instead of H2 |
 | `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_REGION` | No | Only for uploading a file to Instagram; never needed to start |
 

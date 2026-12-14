@@ -8,6 +8,7 @@ import com.socialpublisher.cloud.api.Profile;
 import com.socialpublisher.cloud.api.PublishCommand;
 import com.socialpublisher.cloud.api.TokenSet;
 import com.socialpublisher.cloud.impl.config.AppProperties;
+import java.time.Duration;
 import java.io.IOException;
 import java.net.URI;
 import java.nio.file.Files;
@@ -65,6 +66,10 @@ public class YouTubeAdapter implements PlatformAdapter {
                 .body(Http.form("client_id", client.clientId(), "client_secret", client.clientSecret(),
                         "refresh_token", current.refreshToken(), "grant_type", "refresh_token"))
                 .retrieve().body(Map.class), current.refreshToken());
+    }
+
+    public Duration refreshWindow() {
+        return Duration.ofMinutes(5);
     }
 
     public Profile profile(TokenSet tokens) {

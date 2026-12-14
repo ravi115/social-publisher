@@ -11,7 +11,5 @@ public interface AccountOperations {
 
     Account finishLogin(Platform platform, String code, String state);
 
-    Account connectWithToken(Platform platform, String accessToken);
-
     void disconnect(UUID accountId);
 }

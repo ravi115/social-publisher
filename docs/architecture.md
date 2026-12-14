@@ -37,21 +37,19 @@ flowchart TD
 ## Build
 `gradle build` produces `build/libs/social-publisher-<buildNo>.war`. `buildNo` is a UTC timestamp, so it always increases without editing a file; `-PbuildNo=42` overrides it. The [Docker image](docker.md) deploys the WAR on Tomcat.
 
-## Redirect address
-All platforms use one pattern from one setting:
+## Connecting an account
+One flow for every platform: `/connect/{platform}`, sign in, return to the callback. There is no other way to connect.
 
 ```
 OAUTH_REDIRECT_BASE + /callback/{platform}
 ```
 
-In production `OAUTH_REDIRECT_BASE` is the app's own HTTPS address, for example `https://publisher.example.com/social-publisher`. Platforms are never configured with different bases.
+`OAUTH_REDIRECT_BASE` is required and must be the app's public HTTPS address, for example `https://publisher.example.com/social-publisher`. The app does not start without it. HTTPS is terminated in front of the container by a reverse proxy or load balancer, so the installer needs a domain name and a certificate.
 
-### Not yet conforming (to be decided)
-| Item | Why it breaks the design rules |
-|------|--------------------------------|
-| Default base is `http://localhost:8080/social-publisher` | Not a production address |
-| GitHub Pages redirect (`docs/callback/`) | Forwards to `localhost` and depends on the repository owner's site |
-| Pasted token (`PUT /api/accounts/{platform}/token`) | A second way to connect that bypasses the login flow |
-| Publishing queue held in memory | Only one instance can run |
+## Publishing
+One input for every platform: a `file` or a public HTTPS `mediaUrl` (or text only where the platform allows it). Platforms that fetch media themselves receive the caller's URL, or a staged R2/S3 copy of an uploaded file. Each adapter declares that need and its token refresh window; services have no per-platform branches.
+
+## Not yet production grade
+The publishing queue is held in memory: a restart interrupts posts, and only one instance can run.
 
 See [low level design](lld.md).

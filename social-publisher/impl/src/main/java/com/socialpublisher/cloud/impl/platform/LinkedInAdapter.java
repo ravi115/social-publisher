@@ -8,6 +8,7 @@ import com.socialpublisher.cloud.api.Profile;
 import com.socialpublisher.cloud.api.PublishCommand;
 import com.socialpublisher.cloud.api.TokenSet;
 import com.socialpublisher.cloud.impl.config.AppProperties;
+import java.time.Duration;
 import java.io.IOException;
 import java.io.RandomAccessFile;
 import java.net.URI;
@@ -69,6 +70,10 @@ public class LinkedInAdapter implements PlatformAdapter {
     private TokenSet token(Object form, String previousRefresh) {
         return Http.tokens(http.post().uri("https://www.linkedin.com/oauth/v2/accessToken")
                 .contentType(MediaType.APPLICATION_FORM_URLENCODED).body(form).retrieve().body(Map.class), previousRefresh);
+    }
+
+    public Duration refreshWindow() {
+        return Duration.ofDays(7);
     }
 
     public Profile profile(TokenSet tokens) {

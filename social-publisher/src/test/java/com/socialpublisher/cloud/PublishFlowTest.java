@@ -31,12 +31,13 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.util.UriComponentsBuilder;
 
 /** Real database (H2 here), faked YouTube: connect, upload, and repeat with the same idempotency key. */
 @ExtendWith(OutputCaptureExtension.class)
 @SpringBootTest(properties = {"DB_URL=jdbc:h2:mem:flow;DB_CLOSE_DELAY=-1", "APP_API_KEY=test",
         "APP_ENCRYPTION_KEY=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
-        "YOUTUBE_CLIENT_ID=id", "YOUTUBE_CLIENT_SECRET=secret"})
+        "OAUTH_REDIRECT_BASE=https://publisher.test/social-publisher", "YOUTUBE_CLIENT_ID=id", "YOUTUBE_CLIENT_SECRET=secret"})
 @Import(PublishFlowTest.FakeHttp.class)
 class PublishFlowTest {
     @TestConfiguration
@@ -74,6 +75,8 @@ class PublishFlowTest {
 
     @Test
     void connectsPublishesAndDoesNotPostTwice() throws Exception {
+        server.expect(requestTo("https://oauth2.googleapis.com/token"))
+                .andRespond(withSuccess("{\"access_token\":\"plain-token\",\"expires_in\":3600}", MediaType.APPLICATION_JSON));
         server.expect(requestTo("https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true"))
                 .andRespond(withSuccess("{\"items\":[{\"id\":\"chan\",\"snippet\":{\"title\":\"Me\"}}]}", MediaType.APPLICATION_JSON));
         var headers = new HttpHeaders();
@@ -83,11 +86,13 @@ class PublishFlowTest {
         server.expect(requestTo("https://upload.example/session"))
                 .andRespond(withSuccess("{\"id\":\"vid1\"}", MediaType.APPLICATION_JSON));
 
-        Account account = accounts.connectWithToken(Platform.YOUTUBE, "plain-token");
+        String login = accounts.startLogin(Platform.YOUTUBE);
+        String state = UriComponentsBuilder.fromUriString(login).build().getQueryParams().getFirst("state");
+        Account account = accounts.finishLogin(Platform.YOUTUBE, "code", state);
         assertEquals(0, jdbc.sql("select count(*) from account where access_token_enc like '%plain-token%'")
                 .query(Integer.class).single());
 
-        var request = new PublishOperations.Request(account.id(), "Title", "Text", null, false, null, null);
+        var request = new PublishOperations.Request(account.id(), "Title", "Text", null, false, null);
         var file = new PublishOperations.Upload("video/mp4", new ByteArrayResource("data".getBytes()));
         Post first = publisher.submit(request, file, "key-1");
         for (int i = 0; i < 100 && posts.get(first.id()).status() == Post.Status.PUBLISHING; i++) Thread.sleep(50);

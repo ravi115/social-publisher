@@ -18,14 +18,14 @@ An extensible, self-hosted service that publishes content to YouTube, LinkedIn a
 | R5 | Multi-module Gradle layout and base package ([architecture](architecture.md)) | Done |
 | R6 | Build produces `social-publisher-<buildNo>.war`, build number always increasing | Done |
 | R7 | Tomcat Docker image from that WAR ([docker.md](docker.md)) | Done |
-| R8 | The image is independent: `docker run` is enough; Compose only as an optional extra | Done; no Compose file yet |
+| R8 | The image is independent: `docker run` is enough; Compose only as an optional extra | Done (needs two secrets and the public HTTPS address); no Compose file yet |
 | R9 | One generic image tag for any machine | Dockerfile ready; not published |
 | R10 | The registry page says what the image does and what it needs | Label and docker.md done; Docker Hub page not published |
 | R11 | Built-in H2; portable to other relational databases; schema created and updated at startup; no Flyway ([database](database.md)) | Done for H2, PostgreSQL, MySQL |
 | R12 | Platform keys from Docker environment variables, never from a project `.env` file | Done |
 | R13 | Alternatively set the keys once through a Swagger API, without needing Redis | Not built |
-| R14 | R2/S3 details are input for an upload, never needed to start the service | Partly: still environment variables |
-| R15 | Free login with no cloud resources to create (no AWS Lambda) | Lambda dropped; the redirect design is under review ([architecture](architecture.md)) |
+| R14 | R2/S3 details are input for an upload, never needed to start the service | Storage is only needed to upload a file to Instagram; settings still come from environment variables |
+| R15 | One login flow and redirect pattern for all platforms, no cloud resources to create | Done; not tried against a real platform ([architecture](architecture.md)) |
 | R16 | Public repository, MIT license, installable from a fork | License done; visibility to be changed on GitHub |
 | R17 | Project skills and documents in `.claude/` and `docs/`, including product, architecture and low level design | Done |
 | R18 | Styled HTML from the design documents using the UI/UX Pro Max skill | Skill installed; no HTML generated at present |
@@ -35,7 +35,7 @@ An extensible, self-hosted service that publishes content to YouTube, LinkedIn a
 Scheduling, LinkedIn company pages, carousels, stories, multiple users.
 
 ## Open questions
-- R14: are R2/S3 details sent with each upload, or saved once through the API? A presigned link passed as `mediaUrl` already works with no storage settings.
+- R14: are R2/S3 details sent with each upload, or saved once through the API? A `mediaUrl` needs no storage settings.
 - Docker Hub repository name.
 
 ## Logging

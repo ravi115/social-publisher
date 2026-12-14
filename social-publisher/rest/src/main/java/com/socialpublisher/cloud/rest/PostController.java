@@ -38,12 +38,11 @@ public class PostController {
                         @RequestParam(required = false) String privacy,
                         @RequestParam(defaultValue = "false") boolean madeForKids,
                         @RequestParam(required = false) String mediaUrl,
-                        @RequestParam(required = false) String mediaType,
                         @RequestPart(required = false) MultipartFile file,
                         @RequestHeader(name = "Idempotency-Key", required = false) String idempotencyKey) {
         var upload = file == null || file.isEmpty() ? null : new PublishOperations.Upload(file.getContentType(), file);
         return publisher.submit(new PublishOperations.Request(accountId, title, caption, privacy, madeForKids,
-                mediaUrl, mediaType), upload, idempotencyKey);
+                mediaUrl), upload, idempotencyKey);
     }
 
     @GetMapping

@@ -12,30 +12,6 @@ tags:
 servers:
 - url: /social-publisher
 paths:
-  /api/accounts/{platform}/token:
-    put:
-      tags:
-      - Accounts
-      operationId: connectWithToken
-      parameters:
-      - name: platform
-        in: path
-        required: true
-        schema:
-          type: string
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/TokenBody"
-        required: true
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/Account"
   /api/posts:
     get:
       tags:
@@ -84,11 +60,6 @@ paths:
           type: boolean
           default: false
       - name: mediaUrl
-        in: query
-        required: false
-        schema:
-          type: string
-      - name: mediaType
         in: query
         required: false
         schema:
@@ -210,14 +181,6 @@ paths:
           description: No Content
 components:
   schemas:
-    TokenBody:
-      type: object
-      properties:
-        accessToken:
-          type: string
-          minLength: 1
-      required:
-      - accessToken
     Account:
       type: object
       properties:

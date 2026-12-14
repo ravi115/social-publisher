@@ -8,6 +8,7 @@ import com.socialpublisher.cloud.api.PlatformAdapter;
 import com.socialpublisher.cloud.api.Profile;
 import com.socialpublisher.cloud.api.TokenSet;
 import com.socialpublisher.cloud.impl.config.AppProperties;
+import java.net.URI;
 import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
@@ -38,7 +39,7 @@ public class AccountService implements AccountOperations {
         this.accounts = accounts;
         this.states = states;
         this.posts = posts;
-        this.redirectBase = properties.redirectBase().replaceAll("/+$", "");
+        this.redirectBase = requireHttps(properties.redirectBase());
         log.info("Redirect base {}; configured platforms: {}", redirectBase,
                 adapters.stream().filter(PlatformAdapter::configured).map(PlatformAdapter::platform).toList());
     }
@@ -53,6 +54,16 @@ public class AccountService implements AccountOperations {
         log.info("Disconnecting account {}", accountId);
         posts.deleteByAccount(accountId);
         accounts.delete(accountId);
+    }
+
+    /** One public HTTPS address for every platform; the app does not start without it. */
+    static String requireHttps(String base) {
+        URI uri = base == null || base.isBlank() ? null : URI.create(base.strip());
+        if (uri == null || !"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null) {
+            throw new IllegalStateException(
+                    "OAUTH_REDIRECT_BASE must be the app's public HTTPS address, e.g. https://publisher.example.com/social-publisher");
+        }
+        return base.strip().replaceAll("/+$", "");
     }
 
     public PlatformAdapter adapter(Platform platform) {
@@ -86,19 +97,10 @@ public class AccountService implements AccountOperations {
         return account;
     }
 
-    /** For tokens generated in a platform's developer dashboard. */
-    public Account connectWithToken(Platform platform, String accessToken) {
-        PlatformAdapter adapter = adapter(platform);
-        log.info("Connecting {} with a pasted token", platform);
-        TokenSet tokens = adapter.adopt(accessToken);
-        return accounts.get(accounts.save(platform, adapter.profile(tokens), tokens));
-    }
-
-    /** Instagram tokens die after 60 days unused, so renew them even when nothing is being published. */
+    /** Renews tokens that are close to expiry, even when nothing is being published. */
     @Scheduled(initialDelay = 1, fixedDelay = 24 * 60, timeUnit = TimeUnit.MINUTES)
     void keepTokensAlive() {
         for (Account account : accounts.findAll()) {
-            if (account.platform() != Platform.INSTAGRAM) continue;
             try {
                 freshTokens(account.id());
             } catch (RuntimeException e) {
@@ -111,10 +113,10 @@ public class AccountService implements AccountOperations {
     public TokenSet freshTokens(UUID accountId) {
         Account account = accounts.get(accountId);
         TokenSet tokens = accounts.tokens(accountId);
-        Duration margin = account.platform() == Platform.INSTAGRAM ? Duration.ofDays(30) : Duration.ofMinutes(5);
-        if (tokens.expiresAt() == null || tokens.expiresAt().isAfter(Instant.now().plus(margin))) return tokens;
+        PlatformAdapter adapter = adapter(account.platform());
+        if (tokens.expiresAt() == null || tokens.expiresAt().isAfter(Instant.now().plus(adapter.refreshWindow()))) return tokens;
         log.info("Refreshing {} token for account {} (expires {})", account.platform(), accountId, tokens.expiresAt());
-        TokenSet refreshed = adapter(account.platform()).refresh(tokens);
+        TokenSet refreshed = adapter.refresh(tokens);
         accounts.save(account.platform(),
                 new Profile(account.externalId(), account.displayName()), refreshed);
         return refreshed;

@@ -8,6 +8,7 @@ import com.socialpublisher.cloud.api.Profile;
 import com.socialpublisher.cloud.api.PublishCommand;
 import com.socialpublisher.cloud.api.PublishOperations;
 import com.socialpublisher.cloud.impl.config.AppProperties;
+import com.socialpublisher.cloud.impl.media.MediaDownloader;
 import com.socialpublisher.cloud.impl.account.AccountRepository;
 import com.socialpublisher.cloud.impl.media.MediaStorage;
 import com.socialpublisher.cloud.impl.account.AccountService;
@@ -34,15 +35,17 @@ public class PublishService implements PublishOperations {
     private final AccountService accountService;
     private final PostRepository posts;
     private final MediaStorage storage;
+    private final MediaDownloader downloader;
     private final Path workDir;
     private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
 
     public PublishService(AccountRepository accounts, AccountService accountService, PostRepository posts,
-                          MediaStorage storage, AppProperties properties) {
+                          MediaStorage storage, MediaDownloader downloader, AppProperties properties) {
         this.accounts = accounts;
         this.accountService = accountService;
         this.posts = posts;
         this.storage = storage;
+        this.downloader = downloader;
         this.workDir = Path.of(properties.workDir());
     }
 
@@ -77,21 +80,29 @@ public class PublishService implements PublishOperations {
         Path file = null;
         boolean handedOff = false;
         try {
-            String type = request.mediaType();
-            if (upload != null) {
+            String type = null;
+            boolean hasUpload = upload != null;
+            boolean hasUrl = request.mediaUrl() != null && !request.mediaUrl().isBlank();
+            if (hasUpload && hasUrl) throw new IllegalArgumentException("Send a file or a mediaUrl, not both");
+            if (hasUpload || hasUrl) {
                 Files.createDirectories(workDir);
                 file = Files.createTempFile(workDir, "upload-", ".bin");
-                try (var in = upload.content().getInputStream()) {
-                    Files.copy(in, file, StandardCopyOption.REPLACE_EXISTING);
+                if (hasUpload) {
+                    try (var in = upload.content().getInputStream()) {
+                        Files.copy(in, file, StandardCopyOption.REPLACE_EXISTING);
+                    }
+                    type = upload.contentType();
+                } else {
+                    type = downloader.download(request.mediaUrl(), file);
                 }
-                type = upload.contentType();
             }
-            boolean needsUrl = file != null && account.platform() == Platform.INSTAGRAM;
-            if (needsUrl && !storage.configured()) {
-                throw new IllegalArgumentException("Set the S3/R2 variables to upload files to Instagram, or pass mediaUrl");
+            // A platform that pulls media from a URL uses the caller's URL, or a staged copy of the upload.
+            boolean needsStaging = hasUpload && adapter.requiresMediaUrl();
+            if (needsStaging && !storage.configured()) {
+                throw new IllegalArgumentException("Set the S3/R2 variables, or send mediaUrl instead of a file");
             }
             var command = new PublishCommand(request.title(), request.caption(), request.privacy(), request.madeForKids(),
-                    file, type, needsUrl ? "pending" : request.mediaUrl());
+                    file, type, needsStaging ? "pending" : request.mediaUrl());
             adapter.validate(command);
             UUID id = UUID.randomUUID();
             if (!posts.insert(id, account.id(), idempotencyKey, request.title(), request.caption())) {
@@ -99,7 +110,7 @@ public class PublishService implements PublishOperations {
             }
             log.info("Accepted post {} for {} account {} (type {})", id, account.platform(), account.id(), type);
             Path owned = file;
-            executor.submit(() -> run(id, account, adapter, command, needsUrl, owned));
+            executor.submit(() -> run(id, account, adapter, command, needsStaging, owned));
             handedOff = true;
             return posts.get(id);
         } catch (IOException e) {
@@ -109,12 +120,12 @@ public class PublishService implements PublishOperations {
         }
     }
 
-    private void run(UUID id, Account account, PlatformAdapter adapter, PublishCommand command, boolean needsUrl, Path file) {
+    private void run(UUID id, Account account, PlatformAdapter adapter, PublishCommand command, boolean needsStaging, Path file) {
         String stagedKey = null;
         MDC.put("postId", id.toString());
         try {
             log.info("Publishing to {}", account.platform());
-            if (needsUrl) {
+            if (needsStaging) {
                 var staged = storage.stage(file, command.contentType());
                 stagedKey = staged.key();
                 command = new PublishCommand(command.title(), command.caption(), command.privacy(), command.madeForKids(),

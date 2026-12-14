@@ -7,7 +7,7 @@ import org.springframework.core.io.InputStreamSource;
 public interface PublishOperations {
 
     record Request(UUID accountId, String title, String caption, String privacy, boolean madeForKids,
-                   String mediaUrl, String mediaType) {
+                   String mediaUrl) {
     }
 
     record Upload(String contentType, InputStreamSource content) {
