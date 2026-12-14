@@ -1,0 +1,17 @@
+# Uses the Postgres already running from local-ai-stack.
+services:
+  app:
+    build: .
+    image: social-publisher:local
+    container_name: social-publisher
+    env_file: .env
+    environment:
+      DB_URL: jdbc:postgresql://local-postgres:5432/publisher
+    ports:
+      - "127.0.0.1:8080:8080"
+    restart: unless-stopped
+    networks: [stack]
+networks:
+  stack:
+    external: true
+    name: local-ai-stack_default

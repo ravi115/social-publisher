@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Low level design · social-publisher</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+:root{--bg:#F8FAFC;--card:#fff;--fg:#0F172A;--muted:#475569;--line:#CBD5E1;--accent:#15803D}
+@media(prefers-color-scheme:dark){:root{--bg:#020617;--card:#0E1223;--fg:#F8FAFC;--muted:#94A3B8;--line:#334155;--accent:#22C55E}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 'IBM Plex Sans',system-ui,sans-serif}
+.layout{display:grid;grid-template-columns:260px minmax(0,1fr);gap:32px;max-width:1240px;margin:auto;padding:32px}
+nav{position:sticky;top:32px;align-self:start;max-height:calc(100vh - 64px);overflow:auto}
+nav a{display:block;padding:6px 12px;border-left:2px solid var(--line);color:var(--muted);text-decoration:none;transition:color .2s,border-color .2s}
+nav a:hover,nav a[aria-current]{color:var(--fg);border-color:var(--accent)}
+a{color:var(--accent)}a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+main{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:40px}
+h1,h2,h3,code,pre{font-family:'JetBrains Mono',ui-monospace,monospace}h1{margin-top:0;border-bottom:3px solid var(--accent);padding-bottom:12px}
+h2{margin-top:2.2em;font-size:1.25rem}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%}th,td{border:1px solid var(--line);padding:8px 12px;text-align:left}th{color:var(--accent)}
+pre{background:#0E1223;color:#F8FAFC;border:1px solid #334155;border-radius:8px;padding:16px;overflow-x:auto}
+.mermaid{background:#fff;color:#0F172A;border-radius:8px;padding:16px;text-align:center;overflow-x:auto;font-family:Arial,sans-serif;line-height:normal}
+@media(max-width:768px){.layout{grid-template-columns:minmax(0,1fr);padding:12px}nav{position:static}main{padding:20px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body><div class="layout"><nav aria-label="Documents"><a href="0001-spring-boot-and-jdbc.html">ADR 0001: Spring Boot with plain JDBC</a><a href="0002-platform-adapter.html">ADR 0002: One adapter per platform</a><a href="0003-token-encryption.html">ADR 0003: AES-GCM for tokens at rest</a><a href="0004-no-publish-retry.html">ADR 0004: No automatic retry of publishing</a><a href="HLD.html">Architecture (high level design)</a><a href="API.html">API</a><a href="LLD.html" aria-current=page>Low level design</a><a href="RUNBOOK.html">Runbook</a><a href="SECURITY.html">Security</a><a href="TESTING.html">Test strategy</a><a href="PRD.html">Product Requirements (PRD)</a></nav><main><h1 id="low-level-design">Low level design</h1>
+<h2 id="classes">Classes</h2>
+<div class="mermaid">classDiagram
+  class PlatformAdapter {
+    &lt;&lt;interface&gt;&gt;
+    +authorizationUrl(state, redirectUri)
+    +exchangeCode(code, redirectUri)
+    +refresh(tokens)
+    +profile(tokens)
+    +validate(command)
+    +publish(tokens, account, command)
+  }
+  PlatformAdapter &lt;|.. YouTubeAdapter
+  PlatformAdapter &lt;|.. LinkedInAdapter
+  PlatformAdapter &lt;|.. InstagramAdapter
+  AccountService --&gt; PlatformAdapter
+  PublishService --&gt; PlatformAdapter
+  AccountService --&gt; AccountRepository
+  PublishService --&gt; PostRepository
+  PublishService --&gt; MediaStorage
+  AccountRepository --&gt; TokenCipher
+</div>
+<h2 id="login">Login</h2>
+<div class="mermaid">sequenceDiagram
+  participant B as Browser
+  participant A as App
+  participant DB as Postgres
+  participant P as Platform
+  B-&gt;&gt;A: GET /connect/youtube
+  A-&gt;&gt;DB: save state (10 min, single use)
+  A--&gt;&gt;B: 302 to platform
+  B-&gt;&gt;P: sign in and consent
+  P--&gt;&gt;B: 302 /callback/youtube?code&amp;state
+  B-&gt;&gt;A: callback
+  A-&gt;&gt;DB: delete state (must exist)
+  A-&gt;&gt;P: exchange code, read profile
+  A-&gt;&gt;DB: save encrypted tokens
+</div>
+<h2 id="publish">Publish</h2>
+<div class="mermaid">sequenceDiagram
+  participant C as Client
+  participant A as App
+  participant DB as Postgres
+  participant P as Platform
+  C-&gt;&gt;A: POST /api/posts (Idempotency-Key)
+  A-&gt;&gt;A: validate
+  A-&gt;&gt;DB: insert PUBLISHING
+  A--&gt;&gt;C: 202 post id
+  A-&gt;&gt;P: upload and publish (background)
+  A-&gt;&gt;DB: PUBLISHED or FAILED
+</div>
+<h2 id="data-model">Data model</h2>
+<div class="mermaid">erDiagram
+  account ||--o{ post : has
+  account { uuid id PK
+    text platform
+    text external_id
+    text access_token_enc
+    text refresh_token_enc
+    timestamptz expires_at }
+  post { uuid id PK
+    uuid account_id FK
+    text idempotency_key UK
+    text status
+    text external_id
+    text error }
+  oauth_state { text state PK
+    text platform
+    timestamptz expires_at }
+</div>
+<h2 id="post-states">Post states</h2>
+<p><code>PUBLISHING</code> → <code>PUBLISHED</code> | <code>FAILED</code> | <code>UNKNOWN</code> (app stopped mid-publish).</p>
+<h2 id="errors">Errors</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Cause</th>
+<th>HTTP</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Bad input or platform not configured</td>
+<td>400</td>
+</tr>
+<tr>
+<td>Missing API key</td>
+<td>401</td>
+</tr>
+<tr>
+<td>Unknown id</td>
+<td>404</td>
+</tr>
+<tr>
+<td>Reconnect needed</td>
+<td>409</td>
+</tr>
+<tr>
+<td>Platform rejected a login call</td>
+<td>502</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="token-refresh">Token refresh</h2>
+<p>Before publishing: 5 minutes ahead of expiry, 7 days for Instagram. A pasted token has no known expiry and is not refreshed.</p></main></div>
+<script type="module">import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+mermaid.initialize({startOnLoad:false,theme:"neutral",fontFamily:"Arial, sans-serif",deterministicIds:true});
+await document.fonts.ready;
+let n=0;for(const el of document.querySelectorAll(".mermaid")){const {svg}=await mermaid.render("diagram-"+(n++),el.textContent);el.innerHTML=svg;}</script></body></html>
