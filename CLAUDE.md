@@ -1,15 +1,15 @@
 # social-publisher
-
-Spring Boot 4.2 / Java 25 service that publishes to social platforms. Read `docs/design/LLD.md` before changing flows.
+Gradle multi-module Spring Boot 4.2 / Java 25. Read `docs/architecture.md` and agree design changes with the user before coding.
 
 ## Commands
-- Test: `./gradlew test` (needs Docker)
-- Run: `docker compose up -d --build`
-- Docs to HTML: see the `docs-to-html` skill
+- Build and test: `gradle build` (needs Docker; there is no wrapper). Produces the WAR.
+- Image (after the build): `docker build -t social-publisher:local .`
 
 ## Rules
-- Never log or return tokens. Request URLs can contain them.
-- Never retry a publish automatically.
-- Always send YouTube `privacyStatus`; a missing value means public.
-- Do not publish to a real account without the user's explicit go-ahead.
-- Boot 4 uses Jackson 3 (`tools.jackson`).
+- `rest` and `mcp` depend on `api`, never `impl`.
+- Base package `com.socialpublisher.cloud`; database changes are add-only (`docs/database.md`).
+- Versions in `gradle.properties`, dependencies in `dependencies.gradle`.
+- Keep `social-publisher.yaml` in step with the controllers.
+- Never log or return tokens. Never retry a publish automatically.
+- Always send YouTube `privacyStatus`.
+- Do not publish to a real account or push an image without the user's go-ahead.

@@ -38,5 +38,4 @@ out/
 
 .env
 .env.*
-!.env.example
-.venv/
+data/

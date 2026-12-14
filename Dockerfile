@@ -1,14 +1,20 @@
-FROM eclipse-temurin:25-jdk AS build
-WORKDIR /src
-COPY gradlew settings.gradle build.gradle ./
-COPY gradle gradle
-RUN ./gradlew --no-daemon -q dependencies > /dev/null
-COPY src src
-RUN ./gradlew --no-daemon -q bootJar
+# Run `gradle build` first: this image only packages the WAR.
+FROM tomcat:11.0-jre25-temurin
+LABEL org.opencontainers.image.title="social-publisher" \
+      org.opencontainers.image.description="Publish to YouTube, LinkedIn and Instagram through one API. Embedded H2 by default; PostgreSQL or MySQL optional." \
+      org.opencontainers.image.source="https://github.com/ravi115/social-publisher"
 
-FROM eclipse-temurin:25-jre
-RUN useradd --system app
+# No access log: its request lines would record OAuth login codes.
+RUN sed -i '/AccessLogValve/,/\/>/d' conf/server.xml \
+    && useradd --system app \
+    && mkdir -p /data \
+    && chown -R app /data logs temp work webapps conf
+
+COPY --chown=app social-publisher/build/libs/social-publisher-*.war webapps/ROOT.war
+
+ENV DB_DIR=/data
+VOLUME /data
 USER app
-COPY --from=build /src/build/libs/*-SNAPSHOT.jar /app/app.jar
 EXPOSE 8080
-ENTRYPOINT ["java", "-jar", "/app/app.jar"]
+HEALTHCHECK --interval=30s --start-period=40s CMD curl -fs http://localhost:8080/actuator/health || exit 1
+CMD ["catalina.sh", "run"]

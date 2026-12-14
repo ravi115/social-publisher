@@ -1,0 +1,22 @@
+// Every dependency is named once here; modules refer to it as libs.<name>.
+ext.libs = [
+    bom: "org.springframework.boot:spring-boot-dependencies:${springBootVersion}",
+    awsBom: "software.amazon.awssdk:bom:${awsSdkVersion}",
+    springCore: 'org.springframework:spring-core',
+    webmvc: 'org.springframework.boot:spring-boot-starter-webmvc',
+    jpa: 'org.springframework.boot:spring-boot-starter-data-jpa',
+    h2: 'com.h2database:h2',
+    mysql: 'com.mysql:mysql-connector-j',
+    tomcatProvided: 'org.springframework.boot:spring-boot-starter-tomcat-runtime',
+    validation: 'org.springframework.boot:spring-boot-starter-validation',
+    actuator: 'org.springframework.boot:spring-boot-starter-actuator',
+    postgres: 'org.postgresql:postgresql',
+    swaggerUi: "org.springdoc:springdoc-openapi-starter-webmvc-ui:${springdocVersion}",
+    s3: 'software.amazon.awssdk:s3',
+    test: 'org.springframework.boot:spring-boot-starter-webmvc-test',
+    testcontainers: 'org.springframework.boot:spring-boot-testcontainers',
+    testcontainersPostgres: 'org.testcontainers:testcontainers-postgresql',
+    testcontainersMysql: 'org.testcontainers:testcontainers-mysql',
+    testcontainersJunit: 'org.testcontainers:testcontainers-junit-jupiter',
+    junitLauncher: 'org.junit.platform:junit-platform-launcher'
+]

@@ -1,6 +1,2 @@
-.git
-build
-.gradle
-.env
-.claude
-docs
+*
+!social-publisher/build/libs/*.war

@@ -1,0 +1,10 @@
+dependencies {
+    api project(':api')
+    implementation libs.webmvc
+    implementation libs.jpa
+    implementation platform(libs.awsBom)
+    implementation libs.s3
+    runtimeOnly libs.h2
+    runtimeOnly libs.postgres
+    runtimeOnly libs.mysql
+}

@@ -1,3 +1,5 @@
 # Changelog
 ## 0.1.0 (2026-12-14)
 - OAuth connect, encrypted tokens, publish to YouTube, LinkedIn and Instagram, Swagger UI, Docker.
+- Split into Gradle modules; API contract moved to `rest-base`.
+- JPA with H2 by default (PostgreSQL, MySQL); Flyway removed. WAR on a Tomcat image. Base package `com.socialpublisher.cloud`.

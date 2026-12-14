@@ -1,11 +1,6 @@
 # social-publisher
+Publish to YouTube, LinkedIn and Instagram through one API.
 
-Publish to YouTube, LinkedIn and Instagram from your own machine. Java 25, Spring Boot 4.2, Postgres.
+[Requirements](docs/prd.md) · [Architecture](docs/architecture.md) · [Database](docs/database.md) · [Docker](docs/docker.md) · [Deployment](docs/deployment.md) · [API](docs/api.md) · [Security](docs/security.md)
 
-```bash
-cp .env.example .env      # fill it in
-docker compose up -d --build
-open http://localhost:8080/swagger-ui.html
-```
-
-Documentation: [PRD](docs/product/PRD.md) · [Architecture](docs/architecture/HLD.md) · [Low level design](docs/design/LLD.md) · [API](docs/design/API.md) · [ADRs](docs/adr) · [Runbook](docs/operations/RUNBOOK.md) · [Security](docs/operations/SECURITY.md) · [Testing](docs/operations/TESTING.md). HTML versions: `docs/html/index.html`.
+Nothing has been tested against a real platform yet.

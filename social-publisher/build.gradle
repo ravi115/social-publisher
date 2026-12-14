@@ -1,0 +1,42 @@
+apply plugin: 'org.springframework.boot'
+apply plugin: 'war'
+
+dependencies {
+    implementation project(':impl')
+    implementation project(':rest')
+    implementation project(':mcp')
+    implementation libs.webmvc
+    implementation libs.actuator
+    providedRuntime platform(libs.bom)
+    providedRuntime libs.tomcatProvided
+    testImplementation libs.jpa
+    testImplementation libs.testcontainers
+    testImplementation libs.testcontainersPostgres
+    testImplementation libs.testcontainersMysql
+    testImplementation libs.testcontainersJunit
+}
+
+// A UTC timestamp always increases and edits no file. CI can pass -PbuildNo=<run number>.
+def buildNumber = findProperty('buildNo') ?:
+        java.time.ZonedDateTime.now(java.time.ZoneOffset.UTC).format(java.time.format.DateTimeFormatter.ofPattern('yyyyMMddHHmmss'))
+
+tasks.named('bootWar') {
+    archiveFileName = "${projectName}-${buildNumber}.war"
+    // Keep exactly one WAR, so the Dockerfile cannot pick up an old one.
+    def libsDir = layout.buildDirectory.dir('libs')
+    def pattern = "${projectName}-*.war"
+    doFirst {
+        project.delete(project.fileTree(libsDir) { include pattern })
+    }
+    manifest {
+        attributes('Implementation-Version': "${version}+${buildNumber}")
+    }
+}
+
+tasks.named('war') {
+    enabled = false
+}
+
+tasks.named('jar') {
+    enabled = false
+}

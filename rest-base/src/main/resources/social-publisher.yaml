@@ -1,0 +1,269 @@
+openapi: 3.1.0
+info:
+  title: social-publisher API
+  description: "Connect accounts and publish to YouTube, LinkedIn and Instagram."
+  version: v1
+security:
+- apiKey: []
+tags:
+- name: Login
+  description: "Open these in the browser address bar, not from Swagger's Execute\
+    \ button"
+paths:
+  /api/accounts/{platform}/token:
+    put:
+      tags:
+      - Accounts
+      operationId: connectWithToken
+      parameters:
+      - name: platform
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TokenBody"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Account"
+  /api/posts:
+    get:
+      tags:
+      - Posts
+      operationId: recent
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Post"
+    post:
+      tags:
+      - Posts
+      summary: "Publish a post. It runs in the background: poll GET /api/posts/{id}"
+      operationId: publish
+      parameters:
+      - name: accountId
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: title
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: caption
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: privacy
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: madeForKids
+        in: query
+        required: false
+        schema:
+          type: boolean
+          default: false
+      - name: mediaUrl
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: mediaType
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: Idempotency-Key
+        in: header
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        "202":
+          description: Accepted
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Post"
+  /connect/{platform}:
+    get:
+      tags:
+      - Login
+      summary: "Redirect to the platform's login page (youtube, linkedin, instagram)"
+      operationId: connect
+      parameters:
+      - name: platform
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+      security: []
+  /callback/{platform}:
+    get:
+      tags:
+      - Login
+      summary: "OAuth callback: stores the encrypted tokens"
+      operationId: callback
+      parameters:
+      - name: platform
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: code
+        in: query
+        required: true
+        schema:
+          type: string
+      - name: state
+        in: query
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Account"
+      security: []
+  /api/posts/{id}:
+    get:
+      tags:
+      - Posts
+      operationId: get
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Post"
+  /api/accounts:
+    get:
+      tags:
+      - Accounts
+      operationId: list
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Account"
+  /api/accounts/{id}:
+    delete:
+      tags:
+      - Accounts
+      operationId: disconnect
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: No Content
+components:
+  schemas:
+    TokenBody:
+      type: object
+      properties:
+        accessToken:
+          type: string
+          minLength: 1
+      required:
+      - accessToken
+    Account:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        platform:
+          type: string
+          enum:
+          - YOUTUBE
+          - LINKEDIN
+          - INSTAGRAM
+        externalId:
+          type: string
+        displayName:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+    Post:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        accountId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+          - PUBLISHING
+          - PUBLISHED
+          - FAILED
+          - UNKNOWN
+        title:
+          type: string
+        caption:
+          type: string
+        externalId:
+          type: string
+        error:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+  securitySchemes:
+    apiKey:
+      type: apiKey
+      name: X-API-Key
+      in: header
