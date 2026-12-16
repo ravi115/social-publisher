@@ -1,16 +1,22 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
-  <!-- one flat colour on a transparent background; the eyes and the upload arrow are cut out -->
-  <mask id="face">
-    <rect width="1024" height="1024" fill="#fff"/>
-    <circle cx="292" cy="650" r="112" fill="#000"/>
-    <circle cx="732" cy="650" r="112" fill="#000"/>
-    <path d="M512 590 L622 724 L556 724 L556 850 L468 850 L468 724 L402 724 Z" fill="#000" stroke="#000" stroke-width="20" stroke-linejoin="round"/>
-  </mask>
-  <g fill="#14b8a6">
-    <path d="M330 470 L170 220 M512 470 L512 130 M694 470 L854 220" fill="none" stroke="#14b8a6" stroke-width="72" stroke-linecap="round"/>
-    <circle cx="170" cy="220" r="112"/>
-    <circle cx="512" cy="130" r="112"/>
-    <circle cx="854" cy="220" r="112"/>
-    <rect x="24" y="370" width="976" height="624" rx="290" mask="url(#face)"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="128 112 768 768">
+  <!-- three antennae and their dots -->
+  <path d="M400 440 L270 262 M512 440 L512 190 M624 440 L754 262" stroke="#fff" stroke-width="36" stroke-linecap="round"/>
+  <g fill="#fff">
+    <circle cx="270" cy="262" r="68"/>
+    <circle cx="512" cy="190" r="68"/>
+    <circle cx="754" cy="262" r="68"/>
   </g>
+  <!-- ears and head -->
+  <rect x="160" y="555" width="80" height="170" rx="36" fill="#fff"/>
+  <rect x="784" y="555" width="80" height="170" rx="36" fill="#fff"/>
+  <rect x="220" y="410" width="584" height="460" rx="130" fill="#fff"/>
+  <!-- face -->
+  <rect x="284" y="490" width="456" height="300" rx="90" fill="#1e1b4b"/>
+  <circle cx="406" cy="605" r="58" fill="#5eead4"/>
+  <circle cx="618" cy="605" r="58" fill="#5eead4"/>
+  <circle cx="426" cy="586" r="18" fill="#fff"/>
+  <circle cx="638" cy="586" r="18" fill="#fff"/>
+  <!-- upload arrow in place of the mouth -->
+  <path d="M512 652 L572 714 L534 714 L534 740 L490 740 L490 714 L452 714 Z" fill="#f59e0b" stroke="#f59e0b" stroke-width="8" stroke-linejoin="round"/>
+  <path d="M430 736 L430 764 L594 764 L594 736" fill="none" stroke="#f59e0b" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>
