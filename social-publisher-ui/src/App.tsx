@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { api, ApiError, forgetKey, storedKey, storeKey, type Platform } from './api'
 import { PLATFORMS } from './platforms'
+import { chooseTheme, storedTheme, type Theme } from './theme'
 import { Admin } from './views/Admin'
 import { Connect } from './views/Connect'
 
@@ -53,19 +54,22 @@ export function App() {
           <img src="/icon.svg" alt="" width="36" height="36" />
           <span>social-publisher</span>
         </div>
-        {signedIn && (
-          <nav aria-label="Sections">
-            <button aria-current={view === 'connect' ? 'page' : undefined} onClick={() => show('connect')}>
-              Connect apps
-            </button>
-            <button aria-current={view === 'admin' ? 'page' : undefined} onClick={() => show('admin')}>
-              Admin
-            </button>
-            <button className="quiet" onClick={signOut}>
-              Forget key
-            </button>
-          </nav>
-        )}
+        <div className="tools">
+          {signedIn && (
+            <nav aria-label="Sections">
+              <button aria-current={view === 'connect' ? 'page' : undefined} onClick={() => show('connect')}>
+                Connect apps
+              </button>
+              <button aria-current={view === 'admin' ? 'page' : undefined} onClick={() => show('admin')}>
+                Admin
+              </button>
+              <button className="quiet" onClick={signOut}>
+                Forget key
+              </button>
+            </nav>
+          )}
+          <ThemeSetting />
+        </div>
       </header>
       <main>
         {result && (
@@ -85,6 +89,26 @@ export function App() {
         )}
       </main>
     </div>
+  )
+}
+
+function ThemeSetting() {
+  const [theme, setTheme] = useState(storedTheme)
+
+  return (
+    <select
+      aria-label="Theme"
+      value={theme}
+      onChange={(event) => {
+        const next = event.target.value as Theme
+        chooseTheme(next)
+        setTheme(next)
+      }}
+    >
+      <option value="system">System theme</option>
+      <option value="light">Light theme</option>
+      <option value="dark">Dark theme</option>
+    </select>
   )
 }
 

@@ -6,6 +6,9 @@
   --foreground: #1e293b;
   --muted: #475569;
   --card: rgb(255 255 255 / 0.82);
+  --field: #fff;
+  --field-border: #94a3b8;
+  color-scheme: light;
   --border: #e2e8f0;
   --danger: #b91c1c;
   --ok: #166534;
@@ -14,6 +17,23 @@
   --warn: #9a3412;
   --warn-bg: #ffedd5;
   --radius: 14px;
+}
+
+:root[data-theme='dark'] {
+  --background: #0f172a;
+  --foreground: #e2e8f0;
+  --muted: #a3b1c6;
+  --card: rgb(30 41 59 / 0.82);
+  --field: #1e293b;
+  --field-border: #64748b;
+  --border: #334155;
+  --danger: #fca5a5;
+  --ok: #86efac;
+  --ok-bg: #14532d;
+  --bad-bg: #450a0a;
+  --warn: #fdba74;
+  --warn-bg: #431407;
+  color-scheme: dark;
 }
 
 * { box-sizing: border-box; }
@@ -32,6 +52,8 @@ body {
 .shell { max-width: 60rem; margin: 0 auto; padding: 1.25rem; }
 header { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; justify-content: space-between; margin-bottom: 2rem; }
 .brand { display: flex; align-items: center; gap: 0.6rem; font-weight: 700; font-size: 1.1rem; }
+.tools { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; }
+select { font: inherit; min-height: 44px; padding: 0.5rem 0.75rem; border: 1px solid var(--field-border); border-radius: 10px; background: var(--field); color: inherit; cursor: pointer; }
 nav { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 nav [aria-current='page'] { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
 
@@ -83,9 +105,9 @@ input {
   width: 100%;
   min-height: 44px;
   padding: 0.5rem 0.75rem;
-  border: 1px solid #94a3b8;
+  border: 1px solid var(--field-border);
   border-radius: 10px;
-  background: #fff;
+  background: var(--field);
   color: inherit;
 }
 .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1rem; }
@@ -96,9 +118,9 @@ button {
   font-weight: 600;
   min-height: 44px;
   padding: 0.5rem 1rem;
-  border: 1px solid #94a3b8;
+  border: 1px solid var(--field-border);
   border-radius: 10px;
-  background: #fff;
+  background: var(--field);
   color: var(--foreground);
   cursor: pointer;
   transition: background 180ms ease, border-color 180ms ease;
