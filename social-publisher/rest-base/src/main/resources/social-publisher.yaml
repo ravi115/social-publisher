@@ -1,16 +1,189 @@
-openapi: 3.1.0
+openapi: 3.0.3
 info:
   title: social-publisher API
-  description: "Publish to social platforms through one API."
+  description: Publish to social platforms through one API.
   version: v1
 servers:
 - url: /social-publisher
 security:
 - apiKey: []
-paths: {}
+tags:
+- name: Platform
+  description: Register the platforms this installation can use. Names are case sensitive.
+paths:
+  /api/platforms:
+    get:
+      tags: [Platform]
+      operationId: listPlatforms
+      summary: List registered platforms
+      responses:
+        '200':
+          description: Registered platforms
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/PlatformResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [Platform]
+      operationId: registerPlatform
+      summary: Register a platform
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PlatformRegistrationRequest' }
+      responses:
+        '201':
+          description: Registered
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlatformResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/platforms/supported:
+    get:
+      tags: [Platform]
+      operationId: listSupportedPlatforms
+      summary: List every supported platform and what it can do
+      responses:
+        '200':
+          description: Supported platforms
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/SupportedPlatform' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/platforms/name/{platform}:
+    get:
+      tags: [Platform]
+      operationId: getPlatformByName
+      summary: Get a registered platform by name
+      parameters:
+      - name: platform
+        in: path
+        required: true
+        description: Case sensitive, for example YOUTUBE
+        schema: { type: string }
+      responses:
+        '200':
+          description: The registration
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlatformResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/platforms/{id}:
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    get:
+      tags: [Platform]
+      operationId: getPlatform
+      summary: Get a registered platform by ID
+      responses:
+        '200':
+          description: The registration
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlatformResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Platform]
+      operationId: updatePlatform
+      summary: Replace a platform's app_config
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PlatformUpdateRequest' }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlatformResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Platform]
+      operationId: deletePlatform
+      summary: Delete a registration
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
 components:
   securitySchemes:
     apiKey:
       type: apiKey
       in: header
       name: X-API-Key
+  schemas:
+    AppConfig:
+      type: object
+      additionalProperties: { type: string }
+      description: Keys are the names the platform itself uses. client_secret is never returned.
+      example:
+        client_id: your-client-id
+        client_secret: your-client-secret
+        scope: openid profile w_member_social
+        Linkedin-Version: '202611'
+        X-Restli-Protocol-Version: 2.0.0
+    PlatformRegistrationRequest:
+      type: object
+      required: [platform, app_config]
+      properties:
+        platform: { type: string, description: 'YOUTUBE, LINKEDIN or INSTAGRAM', example: LINKEDIN }
+        app_config: { $ref: '#/components/schemas/AppConfig' }
+    PlatformUpdateRequest:
+      type: object
+      required: [app_config]
+      properties:
+        app_config: { $ref: '#/components/schemas/AppConfig' }
+    PlatformResponse:
+      type: object
+      required: [id, platform, callback_url, app_config, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        platform: { type: string }
+        callback_url: { type: string, description: Register this in the platform's developer portal }
+        app_config: { $ref: '#/components/schemas/AppConfig' }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    SupportedPlatform:
+      type: object
+      required: [platform, registered, required_config, post_types, can_get, can_delete]
+      properties:
+        platform: { type: string }
+        registered: { type: boolean }
+        required_config: { type: array, items: { type: string } }
+        post_types: { type: array, items: { type: string } }
+        can_get: { type: boolean }
+        can_delete: { type: boolean }
+    Problem:
+      type: object
+      properties:
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+  responses:
+    BadRequest:
+      description: Unknown platform name or missing app_config key
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
+    Unauthorized:
+      description: Missing or wrong X-API-Key
+    NotFound:
+      description: No such registration
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
+    Conflict:
+      description: That platform is already registered
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }

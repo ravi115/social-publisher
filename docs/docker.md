@@ -15,8 +15,8 @@ Swagger UI: `http://localhost:8080/social-publisher/swagger-ui.html`. Health: `/
 | `APP_ENCRYPTION_KEY` | yes | [Encryption](security.md) |
 | `DB_URL`, `DB_USER`, `DB_PASSWORD` | no | External database; default is H2 in `/data` |
 
-## Callback URL (needed once sign-in is built)
-At startup the app will take one more variable:
+## Callback URL
+From platform registration on, the app needs one more variable at startup:
 
 | Variable | Value |
 |---|---|

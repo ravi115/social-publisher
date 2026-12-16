@@ -1,16 +1,31 @@
 # Architecture
 
-Multi-module Gradle project (Java 25, Spring Boot 4.2), packaged as a WAR and run on Tomcat.
+## What the platform does
+social-publisher is one API for publishing to YouTube, LinkedIn and Instagram, using the operator's own developer apps and accounts. Its parts, in the order they are designed and built:
+
+| Part | Does | State |
+|---|---|---|
+| Platform registration | Stores each platform's developer app details, encrypted | For review |
+| Sign-in | Connects an account and keeps its tokens | Not designed |
+| Publishing | Creates, gets and deletes posts | Not designed |
+
+```mermaid
+flowchart LR
+  U[Operator] -->|REST, X-API-Key| S[social-publisher]
+  S --> D[(Database)]
+  S -.->|later parts| P[YouTube, LinkedIn, Instagram]
+```
+
+## How it is put together
+Multi-module Gradle project (Java 25, Spring Boot 4.2), a WAR on Tomcat. Class-level detail: [LLD](lld.md).
 
 | Module | Holds | Package |
 |---|---|---|
 | root (`social-publisher/`) | The application and its configuration | `com.socialpublisher.cloud` |
-| `api` | Shared types and interfaces | `com.socialpublisher.cloud.api` |
-| `impl` | Implementation | `com.socialpublisher.cloud.impl` |
+| `rest-base` | `social-publisher.yaml` and the code generated from it | `com.socialpublisher.cloud.rest.base` |
 | `rest` | Controllers and filters | `com.socialpublisher.cloud.rest` |
-| `rest-base` | `social-publisher.yaml`, the Swagger document | none |
-| `mcp` | MCP definition and implementation | `com.socialpublisher.cloud.mcp` |
+| `api` | Service interfaces and domain types | `com.socialpublisher.cloud.api` |
+| `impl` | Services and database layer | `com.socialpublisher.cloud.impl` |
+| `mcp` | MCP definition and implementation (later) | `com.socialpublisher.cloud.mcp` |
 
-Build: `gradle build` produces `build/libs/social-publisher-<buildNo>.war`. `buildNo` is a UTC timestamp; `-PbuildNo=42` overrides it.
-
-Built today: startup, API key check, request logging, encryption, Swagger UI. The design is being redone one part at a time, starting with [platform registration](database.md).
+`gradle build` produces `build/libs/social-publisher-<buildNo>.war`; `buildNo` is a UTC timestamp, or `-PbuildNo=42`.

@@ -1,0 +1,74 @@
+# Low level design
+
+**Status: for review, not built.**
+
+## Platform registration
+
+### From the spec to the code
+1. `rest-base/src/main/resources/social-publisher.yaml` is written by hand. It is the contract.
+2. At compile time [OpenAPI Generator](https://openapi-generator.tech/docs/generators/spring) (the maintained form of Swagger Codegen), Gradle plugin `org.openapi.generator` 7.28.0, generates from it into `rest-base/build/generated`.
+3. `rest` implements the generated interface. Generated code is never edited or committed.
+
+Generator settings: `spring`, `interfaceOnly`, `skipDefaultInterface`, `useSpringBoot4`, `useJackson3`, `useTags`, `openApiNullable=false`.
+
+Generated: the interface `PlatformApi` and the models `PlatformRegistrationRequest`, `PlatformUpdateRequest`, `PlatformResponse`, `SupportedPlatform`.
+
+### Classes
+| Module | Class | Does |
+|---|---|---|
+| `rest` | `PlatformRegistrationController implements PlatformApi` | Converts between generated models and domain types; no logic |
+| `api` | `PlatformService` | `register`, `list`, `listSupported`, `get`, `getByName`, `update`, `delete` |
+| `api` | `PlatformType` | `YOUTUBE`, `LINKEDIN`, `INSTAGRAM`; exact-case lookup |
+| `api` | `PlatformRegistration`, `PlatformDescriptor` | Domain types |
+| `impl` | `PlatformServiceImpl` | Rules: known name, required keys, one per platform, secret never returned |
+| `impl` | `PlatformDefinition` | Interface, one per platform: required keys, post types, can get, can delete |
+| `impl` | `YouTubeDefinition`, `LinkedInDefinition`, `InstagramDefinition` | The three definitions |
+| `impl` | `PlatformEntity`, `PlatformJpaRepository`, `PlatformRepository` | Database layer for the [platform table](database.md) |
+| `impl` | `TokenCipher` | Encrypts `app_config` on save, decrypts on read |
+
+`PlatformRepository` is the only class that sees the encrypted text.
+
+```mermaid
+classDiagram
+  PlatformApi <|.. PlatformRegistrationController
+  PlatformRegistrationController --> PlatformService
+  PlatformService <|.. PlatformServiceImpl
+  PlatformServiceImpl --> PlatformRepository
+  PlatformServiceImpl --> PlatformDefinition
+  PlatformRepository --> PlatformJpaRepository
+  PlatformRepository --> TokenCipher
+  PlatformDefinition <|.. YouTubeDefinition
+  PlatformDefinition <|.. LinkedInDefinition
+  PlatformDefinition <|.. InstagramDefinition
+```
+
+### Register, step by step
+```mermaid
+sequenceDiagram
+  participant C as Client
+  participant R as PlatformRegistrationController
+  participant S as PlatformServiceImpl
+  participant D as PlatformRepository
+  C->>R: POST /api/platforms
+  R->>S: register(name, appConfig)
+  S->>S: exact name, required keys
+  S->>D: save
+  D->>D: encrypt app_config, insert
+  D-->>S: registration
+  S-->>R: registration without client_secret
+  R-->>C: 201 with callback_url
+```
+
+### Errors
+| Case | Status |
+|---|---|
+| Unknown or wrong-case name, missing key | `400` |
+| Not found | `404` |
+| Already registered (also enforced by the unique column) | `409` |
+
+`callback_url` is `OAUTH_REDIRECT_BASE` + `/callback/` + the name in lower case. The app will not start without an HTTPS `OAUTH_REDIRECT_BASE`.
+
+Adding a platform: one new `PlatformType` value and one new `PlatformDefinition`; no table or API change.
+
+### Next part, not coded now
+A `PlatformFactory` creates each platform's client on first use from its `app_config`, keeps it, and rebuilds it when `updated_at` changes. It arrives with sign-in, the first thing that needs a client.
