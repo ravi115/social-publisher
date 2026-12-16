@@ -22,6 +22,8 @@ Where a platform is registered. One row per platform.
 | `id` | uuid | no | Primary key: the platform ID |
 | `platform` | varchar(32) | no | Unique. `YOUTUBE`, `LINKEDIN`, `INSTAGRAM`, later others |
 | `app_config` | clob | no | JSON, encrypted as a whole ([security](security.md)) |
+| `enabled` | boolean | no | `true` on registration; `false` while temporarily switched off |
+| `status_message` | varchar(255) | yes | Shown while disabled; cleared on enable |
 | `created_at` | timestamp | no | |
 | `updated_at` | timestamp | no | |
 

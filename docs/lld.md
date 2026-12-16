@@ -17,7 +17,7 @@ Generated: the interfaces `PlatformApi`, `LoginApi`, `AccountApi` (one per tag) 
 | Module | Class | Does |
 |---|---|---|
 | `rest` | `PlatformRegistrationController implements PlatformApi` | Converts between generated models and domain types; no logic |
-| `api` | `PlatformService` | `register`, `list`, `listSupported`, `get`, `getByName`, `update`, `delete` |
+| `api` | `PlatformService` | `register`, `list`, `listSupported`, `get`, `getByName`, `update`, `setStatus`, `delete` |
 | `api` | `PlatformType` | `YOUTUBE`, `LINKEDIN`, `INSTAGRAM`; lookup ignores case |
 | `api` | `PlatformRegistration`, `PlatformDescriptor`, `PostType`, `Operation` | Domain types |
 | `impl` | `PlatformServiceImpl` | Rules: known name, required keys, one per platform, secret never returned |
@@ -68,6 +68,8 @@ sequenceDiagram
 | Anything unexpected | `500` with the fixed message in [api](api.md); `ApiErrors` logs the stack trace |
 
 `callback_url` is `OAUTH_REDIRECT_BASE` + `/callback/` + the name in lower case. The app will not start without an HTTPS `OAUTH_REDIRECT_BASE`.
+
+Disabled platforms: `SignInServiceImpl` checks `enabled` before starting and completing a sign-in and throws `PlatformUnavailableException` (`api`), which becomes `503`. Publishing will use the same check.
 
 Adding a platform: one new `PlatformType` value and one new `PlatformDefinition`; no table or API change.
 

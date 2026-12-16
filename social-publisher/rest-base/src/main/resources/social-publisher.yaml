@@ -31,6 +31,7 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
         '500': { $ref: '#/components/responses/ServerError' }
   /callback/{platform}:
     get:
@@ -161,6 +162,28 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/ServerError' }
+  /api/platforms/{id}/status:
+    put:
+      tags: [Platform]
+      operationId: setPlatformStatus
+      summary: Disable or enable a platform
+      parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PlatformStatusRequest' }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlatformResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/ServerError' }
   /api/platforms/{id}:
     parameters:
     - name: id
@@ -231,7 +254,7 @@ components:
       enum: [YOUTUBE, LINKEDIN, INSTAGRAM]
     PostType:
       type: string
-      enum: [TEXT, IMAGE, MULTI_IMAGE, VIDEO, REEL, CAROUSEL, STORY]
+      enum: [TEXT, IMAGE, CAROUSEL, VIDEO, REEL, STORY]
     Operation:
       type: string
       enum: [PUBLISH, GET, DELETE]
@@ -246,10 +269,18 @@ components:
       required: [app_config]
       properties:
         app_config: { $ref: '#/components/schemas/AppConfig' }
+    PlatformStatusRequest:
+      type: object
+      required: [enabled]
+      properties:
+        enabled: { type: boolean }
+        message: { type: string, maxLength: 255, description: Shown while disabled }
     PlatformResponse:
       type: object
-      required: [id, platform, callback_url, app_config, created_at, updated_at]
+      required: [id, platform, callback_url, enabled, app_config, created_at, updated_at]
       properties:
+        enabled: { type: boolean }
+        message: { type: string, description: Present only while disabled }
         id: { type: string, format: uuid }
         platform: { $ref: '#/components/schemas/Platform' }
         callback_url: { type: string, description: Register this in the platform's developer portal }
@@ -262,6 +293,8 @@ components:
       properties:
         platform: { $ref: '#/components/schemas/Platform' }
         registered: { type: boolean, description: App credentials are stored for this platform }
+        enabled: { type: boolean, description: Present only when registered }
+        message: { type: string, description: Present only while disabled }
         app_config: { $ref: '#/components/schemas/AppConfig' }
         post_types: { type: array, items: { $ref: '#/components/schemas/PostType' } }
         operations: { type: array, items: { $ref: '#/components/schemas/Operation' } }
@@ -293,6 +326,9 @@ components:
         status: { type: integer }
         detail: { type: string }
   responses:
+    Unavailable:
+      description: The platform is disabled; detail is its message
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
     ServerError:
       description: Unexpected error
       content:

@@ -12,6 +12,7 @@ This is the only way to set client IDs and secrets. Responses never contain `cli
 | GET | `/api/platforms/name/{platform}` | Get a registered platform by name |
 | GET | `/api/platforms/{id}` | Get a registered platform by ID |
 | PUT | `/api/platforms/{id}` | Replace its `app_config` |
+| PUT | `/api/platforms/{id}/status` | Disable or enable it |
 | DELETE | `/api/platforms/{id}` | Delete the registration |
 
 **Platform names are accepted in any case** (`youtube`, `YouTube`, `YOUTUBE`). They are stored and returned in capitals: `YOUTUBE`, `LINKEDIN`, `INSTAGRAM`.
@@ -43,6 +44,7 @@ Content-Type: application/json
   "id": "3f2b8c1e-5d4a-4e7f-9a10-2b6c8d0e1f23",
   "platform": "LINKEDIN",
   "callback_url": "https://<your domain>/social-publisher/callback/linkedin",
+  "enabled": true,
   "app_config": {
     "client_id": "...",
     "scope": "openid profile w_member_social",
@@ -75,7 +77,7 @@ X-API-Key: <key>
     "post_types": ["VIDEO"], "operations": ["PUBLISH", "GET", "DELETE"] },
   { "platform": "LINKEDIN", "registered": true,
     "app_config": { "client_id": "", "client_secret": "", "scope": "", "Linkedin-Version": "", "X-Restli-Protocol-Version": "" },
-    "post_types": ["TEXT", "IMAGE", "MULTI_IMAGE", "VIDEO"], "operations": ["PUBLISH", "DELETE"] },
+    "post_types": ["TEXT", "IMAGE", "CAROUSEL", "VIDEO"], "operations": ["PUBLISH", "DELETE"] },
   { "platform": "INSTAGRAM", "registered": false,
     "app_config": { "client_id": "", "client_secret": "", "config_id": "", "api_version": "" },
     "post_types": ["IMAGE", "REEL", "CAROUSEL", "STORY"], "operations": ["PUBLISH", "GET"] }
@@ -85,10 +87,12 @@ X-API-Key: <key>
 |---|---|
 | `registered` | Whether this installation has stored app credentials for the platform |
 | `app_config` | The keys to send when registering, with empty values |
-| `post_types` | What can be posted: `TEXT`, `IMAGE`, `MULTI_IMAGE`, `VIDEO`, `REEL`, `CAROUSEL`, `STORY` |
+| `post_types` | What can be posted: `TEXT`, `IMAGE`, `CAROUSEL` (several items in one post), `VIDEO`, `REEL`, `STORY` |
 | `operations` | What we can do with a post on that platform: `PUBLISH`, `GET`, `DELETE` |
 
-`post_types` and `operations` are fixed by the code, not stored in the database. Posting itself is a later part.
+`post_types` and `operations` come from the code: each platform's definition lists what it offers. You do not register them, and they are not stored in the database. Posting itself is a later part.
+
+Once a platform is registered, its entry also has `enabled` and, when disabled, `message`.
 
 ### Get by name
 ```http
@@ -116,6 +120,32 @@ Content-Type: application/json
 ```
 **Response** `200`: the updated object.
 
+### Disable or enable
+For a platform that is temporarily not working. The registration and accounts are kept.
+```http
+PUT /api/platforms/{id}/status
+X-API-Key: <key>
+Content-Type: application/json
+```
+**Request**
+```json
+{ "enabled": false, "message": "LinkedIn is down. We are working on it." }
+```
+`message` is optional, up to 255 characters. Without it: `<PLATFORM> is currently unavailable. We are working on it.`
+**Response** `200`: the updated object, with `enabled` and `message`. Sending `{ "enabled": true }` turns it back on and clears the message.
+
+While a platform is disabled:
+
+| Action | Result |
+|---|---|
+| Start a sign-in | `503` with the message |
+| Return from a sign-in already in progress | Redirect to `?error=unavailable` |
+| Page | Shows the message; **Connect** is greyed out |
+| List, get and disconnect accounts; get, update and delete the registration | Work as usual |
+| Posting (later part) | `503` with the message |
+
+It is a manual switch: the app does not detect outages by itself.
+
 ### Delete
 ```http
 DELETE /api/platforms/{id}
@@ -131,6 +161,7 @@ X-API-Key: <key>
 | `404` | No registration with that ID or name |
 | `409` | That platform is already registered; or deleting one that has accounts |
 | `500` | Any unexpected error, on every endpoint |
+| `503` | The platform is disabled; `detail` is its message |
 
 **Every `500` has the same body.** The cause and stack trace go to the log only.
 ```json
@@ -176,6 +207,7 @@ GET /callback/instagram?code=<code>&state=<state>
 | A needed permission was not granted | `/social-publisher/?error=permissions` |
 | The platform rejected the sign-in | `/social-publisher/?error=platform` |
 | Unexpected error (the page shows the `500` message) | `/social-publisher/?error=server` |
+| The platform is disabled (the page shows its message) | `/social-publisher/?error=unavailable` |
 
 ### List accounts
 ```http
@@ -218,4 +250,4 @@ X-API-Key: <key>
 **Response** `204`. Deletes our stored tokens and details. To withdraw access at the platform too, the user removes the app in that platform's settings.
 
 ## The page
-`https://<your domain>/social-publisher/` asks for the API key, lists the supported platforms with a **Connect** button for each registered one, and lists connected accounts with **Disconnect**.
+`https://<your domain>/social-publisher/` asks for the API key, lists the supported platforms with a **Connect** button for each registered one (greyed out, with the message, if disabled), and lists connected accounts with **Disconnect**.
