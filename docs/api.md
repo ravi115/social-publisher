@@ -14,7 +14,7 @@ This is the only way to set client IDs and secrets. Responses never contain `cli
 | PUT | `/api/platforms/{id}` | Replace its `app_config` |
 | DELETE | `/api/platforms/{id}` | Delete the registration |
 
-**Platform names are case sensitive:** `YOUTUBE`, `LINKEDIN`, `INSTAGRAM`. `youtube` or `YouTube` is rejected with `400`.
+**Platform names are accepted in any case** (`youtube`, `YouTube`, `YOUTUBE`). They are stored and returned in capitals: `YOUTUBE`, `LINKEDIN`, `INSTAGRAM`.
 
 ## Platform registration
 
@@ -71,17 +71,24 @@ X-API-Key: <key>
 ```json
 [
   { "platform": "YOUTUBE", "registered": false,
-    "required_config": ["client_id", "client_secret", "scope"],
-    "post_types": ["VIDEO"], "can_get": true, "can_delete": true },
+    "app_config": { "client_id": "", "client_secret": "", "scope": "" },
+    "post_types": ["VIDEO"], "operations": ["PUBLISH", "GET", "DELETE"] },
   { "platform": "LINKEDIN", "registered": true,
-    "required_config": ["client_id", "client_secret", "scope", "Linkedin-Version", "X-Restli-Protocol-Version"],
-    "post_types": ["TEXT", "IMAGE", "MULTI_IMAGE", "VIDEO"], "can_get": false, "can_delete": true },
+    "app_config": { "client_id": "", "client_secret": "", "scope": "", "Linkedin-Version": "", "X-Restli-Protocol-Version": "" },
+    "post_types": ["TEXT", "IMAGE", "MULTI_IMAGE", "VIDEO"], "operations": ["PUBLISH", "DELETE"] },
   { "platform": "INSTAGRAM", "registered": false,
-    "required_config": ["client_id", "client_secret", "config_id", "api_version"],
-    "post_types": ["IMAGE", "REEL", "CAROUSEL", "STORY"], "can_get": true, "can_delete": false }
+    "app_config": { "client_id": "", "client_secret": "", "config_id": "", "api_version": "" },
+    "post_types": ["IMAGE", "REEL", "CAROUSEL", "STORY"], "operations": ["PUBLISH", "GET"] }
 ]
 ```
-`post_types`, `can_get` and `can_delete` describe each platform; posting itself is a later part.
+| Field | Meaning |
+|---|---|
+| `registered` | Whether this installation has stored app credentials for the platform |
+| `app_config` | The keys to send when registering, with empty values |
+| `post_types` | What can be posted: `TEXT`, `IMAGE`, `MULTI_IMAGE`, `VIDEO`, `REEL`, `CAROUSEL`, `STORY` |
+| `operations` | What we can do with a post on that platform: `PUBLISH`, `GET`, `DELETE` |
+
+`post_types` and `operations` are fixed by the code, not stored in the database. Posting itself is a later part.
 
 ### Get by name
 ```http
@@ -119,16 +126,23 @@ X-API-Key: <key>
 ### Errors
 | Status | When |
 |---|---|
-| `400` | Unknown platform name (including wrong case), or a required `app_config` key is missing |
+| `400` | Unknown platform name, or a required `app_config` key is missing |
 | `401` | Missing or wrong `X-API-Key` |
 | `404` | No registration with that ID or name |
 | `409` | That platform is already registered; or deleting one that has accounts |
+| `500` | Any unexpected error, on every endpoint |
+
+**Every `500` has the same body.** The cause and stack trace go to the log only.
+```json
+{ "title": "Internal Server Error", "status": 500,
+  "detail": "Something went wrong. Please contact social publisher at social-publisher@gmail.com" }
+```
 
 ## Sign-in and accounts
 
 | Method | Path | API key | Does |
 |---|---|---|---|
-| POST | `/api/platforms/name/{platform}/connect` | yes | Start a sign-in |
+| POST | `/api/platforms/{platform}/connect` | yes | Start a sign-in |
 | GET | `/callback/{platform}` | no | The platform returns the user here |
 | GET | `/api/accounts` | yes | List connected accounts |
 | GET | `/api/accounts/{id}` | yes | Get one account |
@@ -136,7 +150,7 @@ X-API-Key: <key>
 
 ### Start a sign-in
 ```http
-POST /api/platforms/name/INSTAGRAM/connect
+POST /api/platforms/INSTAGRAM/connect
 X-API-Key: <key>
 ```
 **Response** `200`
@@ -161,6 +175,7 @@ GET /callback/instagram?code=<code>&state=<state>
 | Unknown, expired or reused `state`, or cookie does not match | `/social-publisher/?error=expired` |
 | A needed permission was not granted | `/social-publisher/?error=permissions` |
 | The platform rejected the sign-in | `/social-publisher/?error=platform` |
+| Unexpected error (the page shows the `500` message) | `/social-publisher/?error=server` |
 
 ### List accounts
 ```http

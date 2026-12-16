@@ -18,10 +18,10 @@ Generated: the interfaces `PlatformApi`, `LoginApi`, `AccountApi` (one per tag) 
 |---|---|---|
 | `rest` | `PlatformRegistrationController implements PlatformApi` | Converts between generated models and domain types; no logic |
 | `api` | `PlatformService` | `register`, `list`, `listSupported`, `get`, `getByName`, `update`, `delete` |
-| `api` | `PlatformType` | `YOUTUBE`, `LINKEDIN`, `INSTAGRAM`; exact-case lookup |
-| `api` | `PlatformRegistration`, `PlatformDescriptor` | Domain types |
+| `api` | `PlatformType` | `YOUTUBE`, `LINKEDIN`, `INSTAGRAM`; lookup ignores case |
+| `api` | `PlatformRegistration`, `PlatformDescriptor`, `PostType`, `Operation` | Domain types |
 | `impl` | `PlatformServiceImpl` | Rules: known name, required keys, one per platform, secret never returned |
-| `impl` | `PlatformDefinition` | Interface, one per platform: required keys, post types, can get, can delete |
+| `impl` | `PlatformDefinition` | Interface, one per platform: `app_config` keys, post types, operations |
 | `impl` | `YouTubeDefinition`, `LinkedInDefinition`, `InstagramDefinition` | The three definitions |
 | `impl` | `PlatformEntity`, `PlatformJpaRepository`, `PlatformRepository` | Database layer for the [platform table](database.md) |
 | `impl` | `TokenCipher` | Encrypts `app_config` on save, decrypts on read |
@@ -51,7 +51,7 @@ sequenceDiagram
   participant D as PlatformRepository
   C->>R: POST /api/platforms
   R->>S: register(name, appConfig)
-  S->>S: exact name, required keys
+  S->>S: known name, required keys
   S->>D: save
   D->>D: encrypt app_config, insert
   D-->>S: registration
@@ -62,9 +62,10 @@ sequenceDiagram
 ### Errors
 | Case | Status |
 |---|---|
-| Unknown or wrong-case name, missing key | `400` |
+| Unknown name, missing key | `400` |
 | Not found | `404` |
 | Already registered (also enforced by the unique column) | `409` |
+| Anything unexpected | `500` with the fixed message in [api](api.md); `ApiErrors` logs the stack trace |
 
 `callback_url` is `OAUTH_REDIRECT_BASE` + `/callback/` + the name in lower case. The app will not start without an HTTPS `OAUTH_REDIRECT_BASE`.
 

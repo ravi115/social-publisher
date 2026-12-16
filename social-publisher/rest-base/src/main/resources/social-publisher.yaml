@@ -9,13 +9,13 @@ security:
 - apiKey: []
 tags:
 - name: Platform
-  description: Register the platforms this installation can use. Names are case sensitive.
+  description: Register the platforms this installation can use. Platform names are accepted in any case.
 - name: Account
   description: Connected accounts
 - name: Login
   description: Sign-in with a platform
 paths:
-  /api/platforms/name/{platform}/connect:
+  /api/platforms/{platform}/connect:
     post:
       tags: [Login]
       operationId: startSignIn
@@ -31,6 +31,7 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/ServerError' }
   /callback/{platform}:
     get:
       tags: [Login]
@@ -46,6 +47,7 @@ paths:
       responses:
         '302':
           description: Back to the page, with the result
+        '500': { $ref: '#/components/responses/ServerError' }
   /api/accounts:
     get:
       tags: [Account]
@@ -63,6 +65,7 @@ paths:
                 items: { $ref: '#/components/schemas/AccountResponse' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/ServerError' }
   /api/accounts/{id}:
     parameters:
     - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -78,6 +81,7 @@ paths:
               schema: { $ref: '#/components/schemas/AccountResponse' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/ServerError' }
     delete:
       tags: [Account]
       operationId: disconnectAccount
@@ -86,6 +90,7 @@ paths:
         '204': { description: Disconnected }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/ServerError' }
   /api/platforms:
     get:
       tags: [Platform]
@@ -100,6 +105,7 @@ paths:
                 type: array
                 items: { $ref: '#/components/schemas/PlatformResponse' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/ServerError' }
     post:
       tags: [Platform]
       operationId: registerPlatform
@@ -118,6 +124,7 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/ServerError' }
   /api/platforms/supported:
     get:
       tags: [Platform]
@@ -132,6 +139,7 @@ paths:
                 type: array
                 items: { $ref: '#/components/schemas/SupportedPlatform' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/ServerError' }
   /api/platforms/name/{platform}:
     get:
       tags: [Platform]
@@ -141,7 +149,7 @@ paths:
       - name: platform
         in: path
         required: true
-        description: Case sensitive, for example YOUTUBE
+        description: Any case, for example youtube
         schema: { type: string }
       responses:
         '200':
@@ -152,6 +160,7 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/ServerError' }
   /api/platforms/{id}:
     parameters:
     - name: id
@@ -170,6 +179,7 @@ paths:
               schema: { $ref: '#/components/schemas/PlatformResponse' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/ServerError' }
     put:
       tags: [Platform]
       operationId: updatePlatform
@@ -188,6 +198,7 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/ServerError' }
     delete:
       tags: [Platform]
       operationId: deletePlatform
@@ -197,6 +208,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/ServerError' }
 components:
   securitySchemes:
     apiKey:
@@ -214,11 +226,20 @@ components:
         scope: openid profile w_member_social
         Linkedin-Version: '202611'
         X-Restli-Protocol-Version: 2.0.0
+    Platform:
+      type: string
+      enum: [YOUTUBE, LINKEDIN, INSTAGRAM]
+    PostType:
+      type: string
+      enum: [TEXT, IMAGE, MULTI_IMAGE, VIDEO, REEL, CAROUSEL, STORY]
+    Operation:
+      type: string
+      enum: [PUBLISH, GET, DELETE]
     PlatformRegistrationRequest:
       type: object
       required: [platform, app_config]
       properties:
-        platform: { type: string, description: 'YOUTUBE, LINKEDIN or INSTAGRAM', example: LINKEDIN }
+        platform: { type: string, description: 'YOUTUBE, LINKEDIN or INSTAGRAM, in any case', example: LINKEDIN }
         app_config: { $ref: '#/components/schemas/AppConfig' }
     PlatformUpdateRequest:
       type: object
@@ -230,21 +251,20 @@ components:
       required: [id, platform, callback_url, app_config, created_at, updated_at]
       properties:
         id: { type: string, format: uuid }
-        platform: { type: string }
+        platform: { $ref: '#/components/schemas/Platform' }
         callback_url: { type: string, description: Register this in the platform's developer portal }
         app_config: { $ref: '#/components/schemas/AppConfig' }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
     SupportedPlatform:
       type: object
-      required: [platform, registered, required_config, post_types, can_get, can_delete]
+      required: [platform, registered, app_config, post_types, operations]
       properties:
-        platform: { type: string }
-        registered: { type: boolean }
-        required_config: { type: array, items: { type: string } }
-        post_types: { type: array, items: { type: string } }
-        can_get: { type: boolean }
-        can_delete: { type: boolean }
+        platform: { $ref: '#/components/schemas/Platform' }
+        registered: { type: boolean, description: App credentials are stored for this platform }
+        app_config: { $ref: '#/components/schemas/AppConfig' }
+        post_types: { type: array, items: { $ref: '#/components/schemas/PostType' } }
+        operations: { type: array, items: { $ref: '#/components/schemas/Operation' } }
     SignInStart:
       type: object
       required: [authorization_url]
@@ -255,7 +275,7 @@ components:
       required: [id, platform, external_id, display_name, scopes, token_issued_at, status, created_at, updated_at]
       properties:
         id: { type: string, format: uuid }
-        platform: { type: string }
+        platform: { $ref: '#/components/schemas/Platform' }
         external_id: { type: string }
         username: { type: string, nullable: true }
         display_name: { type: string }
@@ -273,6 +293,12 @@ components:
         status: { type: integer }
         detail: { type: string }
   responses:
+    ServerError:
+      description: Unexpected error
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+          example: { title: Internal Server Error, status: 500, detail: 'Something went wrong. Please contact social publisher at social-publisher@gmail.com' }
     BadRequest:
       description: Unknown platform name or missing app_config key
       content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }

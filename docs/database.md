@@ -109,7 +109,13 @@ Unique: (`platform_id`, `external_id`). Signing in again updates the same row.
 One Instagram sign-in can cover several accounts: one row each.
 
 ## oauth_state
-Protects a sign-in while it is in progress. A row is deleted when used and ignored after 10 minutes.
+Remembers which sign-ins this app started.
+
+1. **Connect** creates a random `state`, saves it here and puts it in the platform's login URL.
+2. The platform sends the same `state` back to `/callback/{platform}`.
+3. The callback cannot require the API key, so it accepts the sign-in only if the `state` is in this table and matches the browser's cookie.
+
+This stops someone else from attaching an account through a link they made. A row is deleted when used and ignored after 10 minutes.
 
 | Column | Type | Null | Notes |
 |---|---|---|---|
