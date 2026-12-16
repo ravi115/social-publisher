@@ -55,6 +55,30 @@ Text post: 10. Image post: 4, 5, 10. Video post: 6 to 10.
 
 ## 5. Sign in
 
+### Our callback URL
+
+| Item | Value |
+|---|---|
+| Pattern | `<OAUTH_REDIRECT_BASE>/callback/linkedin` |
+| Sample | `https://your-domain.example/social-publisher/callback/linkedin` |
+| Register it | In the developer app, exactly as above |
+| Start sign-in | Open `https://your-domain.example/social-publisher/connect/linkedin` in a browser |
+
+After the user approves, the platform sends the browser to:
+
+```text
+GET https://your-domain.example/social-publisher/callback/linkedin?code=<CODE>&state=<STATE>
+```
+
+Our app checks `state`, exchanges the code, stores the encrypted tokens and replies:
+
+```json
+{ "id": "3f2b8c1e-5d4a-4e7f-9a10-2b6c8d0e1f23", "platform": "LINKEDIN", "externalId": "<PERSON_ID>",
+  "displayName": "<Full Name>", "expiresAt": "2027-02-13T18:00:00Z" }
+```
+
+So in the app nobody copies a code. The curl steps below do the same exchange by hand: they use `state=abc123`, which our app rejects without using the code, so you can copy the code from the address bar.
+
 ### 1. Authorize (open in a browser)
 Request: `response_type=code`, `client_id`, `redirect_uri`, `state`, `scope=openid profile w_member_social`. Response: redirect back with `code` (valid 30 minutes) and `state`.
 

@@ -55,6 +55,30 @@ export GRAPH="https://graph.instagram.com/v27.0"
 
 ## 5. Sign in
 
+### Our callback URL
+
+| Item | Value |
+|---|---|
+| Pattern | `<OAUTH_REDIRECT_BASE>/callback/instagram` |
+| Sample | `https://your-domain.example/social-publisher/callback/instagram` |
+| Register it | In the developer app, exactly as above |
+| Start sign-in | Open `https://your-domain.example/social-publisher/connect/instagram` in a browser |
+
+After the user approves, the platform sends the browser to:
+
+```text
+GET https://your-domain.example/social-publisher/callback/instagram?code=<CODE>&state=<STATE>
+```
+
+Our app checks `state`, exchanges the code, stores the encrypted tokens and replies:
+
+```json
+{ "id": "3f2b8c1e-5d4a-4e7f-9a10-2b6c8d0e1f23", "platform": "INSTAGRAM", "externalId": "<IG_USER_ID>",
+  "displayName": "<username>", "expiresAt": "2027-02-13T18:00:00Z" }
+```
+
+So in the app nobody copies a code. The curl steps below do the same exchange by hand: they use `state=abc123`, which our app rejects without using the code, so you can copy the code from the address bar.
+
 ### 1. Authorize (open in a browser)
 Response: redirect back with `code` (valid 1 hour). Remove the `#_` at the end.
 

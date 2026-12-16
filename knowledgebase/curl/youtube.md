@@ -50,6 +50,30 @@ export REDIRECT_URI="https://your-domain.example/social-publisher/callback/youtu
 
 ## 5. Sign in
 
+### Our callback URL
+
+| Item | Value |
+|---|---|
+| Pattern | `<OAUTH_REDIRECT_BASE>/callback/youtube` |
+| Sample | `https://your-domain.example/social-publisher/callback/youtube` |
+| Register it | In the developer app, exactly as above |
+| Start sign-in | Open `https://your-domain.example/social-publisher/connect/youtube` in a browser |
+
+After the user approves, the platform sends the browser to:
+
+```text
+GET https://your-domain.example/social-publisher/callback/youtube?code=<CODE>&state=<STATE>
+```
+
+Our app checks `state`, exchanges the code, stores the encrypted tokens and replies:
+
+```json
+{ "id": "3f2b8c1e-5d4a-4e7f-9a10-2b6c8d0e1f23", "platform": "YOUTUBE", "externalId": "UC...",
+  "displayName": "My channel", "expiresAt": "2027-02-13T18:00:00Z" }
+```
+
+So in the app nobody copies a code. The curl steps below do the same exchange by hand: they use `state=abc123`, which our app rejects without using the code, so you can copy the code from the address bar.
+
 ### 1. Authorize (open in a browser)
 `access_type=offline` is what returns a refresh token. Response: redirect back with `code` and `state`.
 
