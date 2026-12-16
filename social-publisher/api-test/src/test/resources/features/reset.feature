@@ -13,5 +13,5 @@ Feature: remove every account and registration
     And headers auth
     When method get
     Then status 200
-    * def rows = karate.map(response, function(p){ return { id: p.id } })
+    * def rows = karate.map(response, function(p){ return { platform: p.platform } })
     * call read('remove.feature@platform') rows

@@ -74,22 +74,20 @@ classDiagram
     +registerPlatform(PlatformRegistrationRequest request) ResponseEntity
     +listPlatforms() ResponseEntity
     +listSupportedPlatforms() ResponseEntity
-    +getPlatformByName(String platform) ResponseEntity
-    +getPlatform(UUID id) ResponseEntity
-    +updatePlatform(UUID id, PlatformUpdateRequest request) ResponseEntity
-    +setPlatformStatus(UUID id, PlatformStatusRequest request) ResponseEntity
-    +deletePlatform(UUID id) ResponseEntity
+    +getPlatform(Platform platform) ResponseEntity
+    +updatePlatform(Platform platform, PlatformUpdateRequest request) ResponseEntity
+    +setPlatformStatus(Platform platform, PlatformStatusRequest request) ResponseEntity
+    +deletePlatform(Platform platform) ResponseEntity
   }
   class PlatformService {
     <<interface>>
     +register(String platform, Map appConfig) PlatformRegistration
     +list() List~PlatformRegistration~
     +listSupported() List~PlatformDescriptor~
-    +get(UUID id) PlatformRegistration
-    +getByName(String platform) PlatformRegistration
-    +update(UUID id, Map appConfig) PlatformRegistration
-    +setStatus(UUID id, boolean enabled, String message) PlatformRegistration
-    +delete(UUID id) void
+    +get(String platform) PlatformRegistration
+    +update(String platform, Map appConfig) PlatformRegistration
+    +setStatus(String platform, boolean enabled, String message) PlatformRegistration
+    +delete(String platform) void
   }
   class PlatformServiceImpl {
     -PlatformRepository platforms

@@ -28,7 +28,7 @@ Feature: platform registration
     When method post
     Then status 400
     And match response.detail contains 'Invalid platform type'
-    Given path 'api', 'platforms', 'name', 'spotify'
+    Given path 'api', 'platforms', 'spotify'
     When method get
     Then status 400
     And match response.detail contains 'Invalid platform type'
@@ -78,7 +78,6 @@ Feature: platform registration
     And match each response contains { enabled: '#notpresent' }
 
     * def created = call read('register.feature') { platform: 'YOUTUBE' }
-    * def id = created.response.id
     Given path 'api', 'platforms'
     And request { platform: 'YouTube', app_config: '#(configs.YOUTUBE)' }
     When method post
@@ -89,56 +88,50 @@ Feature: platform registration
     Then status 200
     And match response[0] == { platform: 'YOUTUBE', registered: true, enabled: true, app_config: { client_id: '', client_secret: '', scope: '' }, post_types: ['VIDEO'], operations: ['PUBLISH', 'GET', 'DELETE'] }
 
-    Given path 'api', 'platforms', id
+    Given path 'api', 'platforms', 'youtube'
     When method get
     Then status 200
-    * def byId = response
-    Given path 'api', 'platforms', 'name', 'youtube'
-    When method get
-    Then status 200
-    And match response == byId
+    * def byName = response
+    And match byName.id == created.response.id
     Given path 'api', 'platforms'
     When method get
     Then status 200
-    And match response == [ '#(byId)' ]
+    And match response == [ '#(byName)' ]
 
-    Given path 'api', 'platforms', id
+    Given path 'api', 'platforms', 'youtube'
     And request { app_config: { client_id: 'new-id', client_secret: 's', scope: 'x' } }
     When method put
     Then status 200
     And match response.app_config == { client_id: 'new-id', scope: 'x' }
-    And match response.updated_at != byId.updated_at
+    And match response.updated_at != byName.updated_at
 
-    Given path 'api', 'platforms', id, 'status'
+    Given path 'api', 'platforms', 'youtube', 'status'
     And request { enabled: false, message: 'Down for a while' }
     When method put
     Then status 200
     And match response contains { enabled: false, message: 'Down for a while' }
-    Given path 'api', 'platforms', id, 'status'
+    Given path 'api', 'platforms', 'youtube', 'status'
     And request { enabled: false }
     When method put
     Then status 200
     And match response.message == 'YOUTUBE is currently unavailable. We are working on it.'
-    Given path 'api', 'platforms', id, 'status'
+    Given path 'api', 'platforms', 'youtube', 'status'
     And request { enabled: true }
     When method put
     Then status 200
     And match response.enabled == true
     And match response.message == '#notpresent'
 
-    Given path 'api', 'platforms', id
+    Given path 'api', 'platforms', 'youtube'
     When method delete
     Then status 204
-    Given path 'api', 'platforms', id
+    Given path 'api', 'platforms', 'youtube'
     When method get
     Then status 404
-    Given path 'api', 'platforms', id
+    Given path 'api', 'platforms', 'youtube'
     And request { app_config: '#(configs.YOUTUBE)' }
     When method put
     Then status 404
-    Given path 'api', 'platforms', id
+    Given path 'api', 'platforms', 'youtube'
     When method delete
-    Then status 404
-    Given path 'api', 'platforms', 'name', 'youtube'
-    When method get
     Then status 404

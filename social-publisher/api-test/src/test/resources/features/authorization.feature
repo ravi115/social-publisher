@@ -16,19 +16,18 @@ Feature: authorization
     Then status 401
 
     Examples:
-      | method | path                                                  |
-      | get    | api/platforms                                         |
-      | post   | api/platforms                                         |
-      | get    | api/platforms/supported                               |
-      | get    | api/platforms/name/youtube                            |
-      | get    | api/platforms/00000000-0000-0000-0000-000000000000    |
-      | put    | api/platforms/00000000-0000-0000-0000-000000000000    |
-      | delete | api/platforms/00000000-0000-0000-0000-000000000000    |
-      | put    | api/platforms/00000000-0000-0000-0000-000000000000/status |
-      | post   | api/platforms/youtube/connect                         |
-      | get    | api/accounts                                          |
-      | get    | api/accounts/00000000-0000-0000-0000-000000000000     |
-      | delete | api/accounts/00000000-0000-0000-0000-000000000000     |
+      | method | path                                                 |
+      | get    | api/platforms                                        |
+      | post   | api/platforms                                        |
+      | get    | api/platforms/supported                              |
+      | get    | api/platforms/youtube                                |
+      | put    | api/platforms/youtube                                |
+      | delete | api/platforms/youtube                                |
+      | put    | api/platforms/youtube/status                         |
+      | post   | api/platforms/youtube/connect                        |
+      | get    | api/accounts                                         |
+      | get    | api/accounts/00000000-0000-0000-0000-000000000000    |
+      | delete | api/accounts/00000000-0000-0000-0000-000000000000    |
 
   Scenario Outline: <path> is open
     Given path '<path>'

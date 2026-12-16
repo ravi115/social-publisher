@@ -2,7 +2,6 @@ package com.socialpublisher.cloud.api;
 
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 
 public interface PlatformService {
     PlatformRegistration register(PlatformType platform, Map<String, String> appConfig);
@@ -11,13 +10,11 @@ public interface PlatformService {
 
     List<PlatformDescriptor> listSupported();
 
-    PlatformRegistration get(UUID id);
+    PlatformRegistration get(PlatformType platform);
 
-    PlatformRegistration getByName(PlatformType platform);
+    PlatformRegistration update(PlatformType platform, Map<String, String> appConfig);
 
-    PlatformRegistration update(UUID id, Map<String, String> appConfig);
+    PlatformRegistration setStatus(PlatformType platform, boolean enabled, String message);
 
-    PlatformRegistration setStatus(UUID id, boolean enabled, String message);
-
-    void delete(UUID id);
+    void delete(PlatformType platform);
 }

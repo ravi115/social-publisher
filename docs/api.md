@@ -9,11 +9,10 @@ This is the only way to set client IDs and secrets. Responses never contain `cli
 | POST | `/api/platforms` | Register a platform |
 | GET | `/api/platforms` | List registered platforms |
 | GET | `/api/platforms/supported` | List every platform the app supports, and what each can do |
-| GET | `/api/platforms/name/{platform}` | Get a registered platform by name |
-| GET | `/api/platforms/{id}` | Get a registered platform by ID |
-| PUT | `/api/platforms/{id}` | Replace its `app_config` |
-| PUT | `/api/platforms/{id}/status` | Disable or enable it |
-| DELETE | `/api/platforms/{id}` | Delete the registration |
+| GET | `/api/platforms/{platform}` | Get a registered platform |
+| PUT | `/api/platforms/{platform}` | Replace its `app_config` |
+| PUT | `/api/platforms/{platform}/status` | Disable or enable it |
+| DELETE | `/api/platforms/{platform}` | Delete the registration |
 
 **Platform names are accepted in any case** (`youtube`, `YouTube`, `YOUTUBE`). They are stored and returned in capitals: `YOUTUBE`, `LINKEDIN`, `INSTAGRAM`.
 
@@ -94,23 +93,16 @@ X-API-Key: <key>
 
 Once a platform is registered, its entry also has `enabled` and, when disabled, `message`.
 
-### Get by name
+### Get one
 ```http
-GET /api/platforms/name/LINKEDIN
+GET /api/platforms/LINKEDIN
 X-API-Key: <key>
 ```
-**Response** `200`: the same object as Register returns. `404` if that platform is not registered.
-
-### Get by ID
-```http
-GET /api/platforms/{id}
-X-API-Key: <key>
-```
-**Response** `200`: the object above.
+**Response** `200`: the same object as Register returns. `404` if that platform is not registered. The platform name is accepted in any case, here and in the calls below.
 
 ### Update
 ```http
-PUT /api/platforms/{id}
+PUT /api/platforms/{platform}
 X-API-Key: <key>
 Content-Type: application/json
 ```
@@ -123,7 +115,7 @@ Content-Type: application/json
 ### Disable or enable
 For a platform that is temporarily not working. The registration and accounts are kept.
 ```http
-PUT /api/platforms/{id}/status
+PUT /api/platforms/{platform}/status
 X-API-Key: <key>
 Content-Type: application/json
 ```
@@ -148,7 +140,7 @@ It is a manual switch: the app does not detect outages by itself.
 
 ### Delete
 ```http
-DELETE /api/platforms/{id}
+DELETE /api/platforms/{platform}
 X-API-Key: <key>
 ```
 **Response** `204`
@@ -158,7 +150,7 @@ X-API-Key: <key>
 |---|---|
 | `400` | Unknown platform name, or a required `app_config` key is missing |
 | `401` | Missing or wrong `X-API-Key` |
-| `404` | No registration with that ID or name |
+| `404` | That platform is not registered |
 | `409` | That platform is already registered; or deleting one that has accounts |
 | `500` | Any unexpected error, on every endpoint |
 | `503` | The platform is disabled; `detail` is its message |

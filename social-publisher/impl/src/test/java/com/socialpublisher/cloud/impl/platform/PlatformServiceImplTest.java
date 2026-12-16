@@ -46,16 +46,16 @@ class PlatformServiceImplTest {
 
     @Test
     void secretIsNeverReturned() {
-        when(platforms.findById(stored.id())).thenReturn(Optional.of(stored));
-        assertThat(service.get(stored.id()).appConfig()).containsKey("client_id").doesNotContainKey("client_secret");
+        when(platforms.findByPlatform(PlatformType.YOUTUBE)).thenReturn(Optional.of(stored));
+        assertThat(service.get(PlatformType.YOUTUBE).appConfig()).containsKey("client_id").doesNotContainKey("client_secret");
     }
 
     @Test
     void enableClearsTheMessageAndDisableSetsADefault() {
-        when(platforms.findById(stored.id())).thenReturn(Optional.of(stored));
+        when(platforms.findByPlatform(PlatformType.YOUTUBE)).thenReturn(Optional.of(stored));
         when(platforms.save(any())).thenAnswer(call -> call.getArgument(0));
-        assertThat(service.setStatus(stored.id(), true, "ignored").statusMessage()).isNull();
-        assertThat(service.setStatus(stored.id(), false, null).statusMessage())
+        assertThat(service.setStatus(PlatformType.YOUTUBE, true, "ignored").statusMessage()).isNull();
+        assertThat(service.setStatus(PlatformType.YOUTUBE, false, null).statusMessage())
                 .isEqualTo("YOUTUBE is currently unavailable. We are working on it.");
         ArgumentCaptor<PlatformRegistration> saved = ArgumentCaptor.forClass(PlatformRegistration.class);
         verify(platforms, org.mockito.Mockito.times(2)).save(saved.capture());
@@ -64,9 +64,9 @@ class PlatformServiceImplTest {
 
     @Test
     void deleteIsRefusedWhileAccountsExist() {
-        when(platforms.findById(stored.id())).thenReturn(Optional.of(stored));
+        when(platforms.findByPlatform(PlatformType.YOUTUBE)).thenReturn(Optional.of(stored));
         when(accounts.existsByPlatformId(stored.id())).thenReturn(true);
-        assertThatThrownBy(() -> service.delete(stored.id())).isInstanceOf(ConflictException.class);
+        assertThatThrownBy(() -> service.delete(PlatformType.YOUTUBE)).isInstanceOf(ConflictException.class);
         verify(platforms, never()).deleteById(any());
     }
 }

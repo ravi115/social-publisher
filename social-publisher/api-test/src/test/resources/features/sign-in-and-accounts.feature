@@ -31,7 +31,7 @@ Feature: sign-in and accounts
     Then status 200
 
     * def registration = call read('register-get.feature') { platform: '<platform>' }
-    Given path 'api', 'platforms', registration.response.id
+    Given path 'api', 'platforms', '<platform>'
     And headers auth
     When method delete
     Then status 409
@@ -123,7 +123,7 @@ Feature: sign-in and accounts
     Then status 404
     * def created = call read('register.feature') { platform: 'YOUTUBE' }
     * def started = call read('connect.feature') { platform: 'YOUTUBE' }
-    Given path 'api', 'platforms', created.response.id, 'status'
+    Given path 'api', 'platforms', 'youtube', 'status'
     And headers auth
     And request { enabled: false, message: 'Back soon' }
     When method put

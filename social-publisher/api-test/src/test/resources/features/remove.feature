@@ -12,7 +12,7 @@ Feature: delete one thing
   @platform
   Scenario:
     Given url baseUrl
-    And path 'api', 'platforms', id
+    And path 'api', 'platforms', platform
     And headers auth
     When method delete
     Then status 204

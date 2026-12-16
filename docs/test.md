@@ -42,8 +42,8 @@ flowchart LR
 | Each required `app_config` key left out, one at a time | `400` |
 | Register the same platform twice | `409` |
 | Supported list before and after registering | Three platforms; `registered`, keys, `post_types`, `operations` as in [api](api.md) |
-| List, get by ID, get by name | `200`, same object |
-| Get, update or delete an unknown ID; unregistered name | `404` |
+| List, get one | `200`, same object |
+| Get, update or delete an unregistered platform | `404` |
 | Update `app_config` | `200`; new values; `updated_at` changed |
 | Disable with a message, and without one | `200`; given or default message |
 | Enable again | `enabled` true; no `message` |

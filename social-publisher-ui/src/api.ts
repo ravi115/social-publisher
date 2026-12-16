@@ -66,10 +66,10 @@ export const api = {
   registrations: () => call<Registration[]>('/platforms'),
   register: (platform: Platform, app_config: AppConfig) =>
     call<Registration>('/platforms', 'POST', { platform, app_config }),
-  update: (id: string, app_config: AppConfig) => call<Registration>(`/platforms/${id}`, 'PUT', { app_config }),
-  setStatus: (id: string, enabled: boolean, message?: string) =>
-    call<Registration>(`/platforms/${id}/status`, 'PUT', { enabled, message }),
-  remove: (id: string) => call<void>(`/platforms/${id}`, 'DELETE'),
+  update: (platform: Platform, app_config: AppConfig) => call<Registration>(`/platforms/${platform}`, 'PUT', { app_config }),
+  setStatus: (platform: Platform, enabled: boolean, message?: string) =>
+    call<Registration>(`/platforms/${platform}/status`, 'PUT', { enabled, message }),
+  remove: (platform: Platform) => call<void>(`/platforms/${platform}`, 'DELETE'),
   connect: (platform: Platform) =>
     call<{ authorization_url: string }>(`/platforms/${platform}/connect`, 'POST'),
   accounts: () => call<Account[]>('/accounts'),

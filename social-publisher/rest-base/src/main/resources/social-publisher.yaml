@@ -141,34 +141,13 @@ paths:
                 items: { $ref: '#/components/schemas/SupportedPlatform' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '500': { $ref: '#/components/responses/ServerError' }
-  /api/platforms/name/{platform}:
-    get:
-      tags: [Platform]
-      operationId: getPlatformByName
-      summary: Get a registered platform by name
-      parameters:
-      - name: platform
-        in: path
-        required: true
-        description: Any case, for example youtube
-        schema: { $ref: '#/components/schemas/Platform' }
-      responses:
-        '200':
-          description: The registration
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/PlatformResponse' }
-        '400': { $ref: '#/components/responses/BadRequest' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '500': { $ref: '#/components/responses/ServerError' }
-  /api/platforms/{id}/status:
+  /api/platforms/{platform}/status:
     put:
       tags: [Platform]
       operationId: setPlatformStatus
       summary: Disable or enable a platform
       parameters:
-      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: platform, in: path, required: true, description: Any case, schema: { $ref: '#/components/schemas/Platform' } }
       requestBody:
         required: true
         content:
@@ -184,22 +163,20 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/ServerError' }
-  /api/platforms/{id}:
+  /api/platforms/{platform}:
     parameters:
-    - name: id
-      in: path
-      required: true
-      schema: { type: string, format: uuid }
+    - { name: platform, in: path, required: true, description: Any case, schema: { $ref: '#/components/schemas/Platform' } }
     get:
       tags: [Platform]
       operationId: getPlatform
-      summary: Get a registered platform by ID
+      summary: Get a registered platform
       responses:
         '200':
           description: The registration
           content:
             application/json:
               schema: { $ref: '#/components/schemas/PlatformResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/ServerError' }
@@ -228,6 +205,7 @@ paths:
       summary: Delete a registration
       responses:
         '204': { description: Deleted }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }

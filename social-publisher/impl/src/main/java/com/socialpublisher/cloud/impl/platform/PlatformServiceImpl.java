@@ -13,7 +13,6 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
@@ -70,19 +69,13 @@ public class PlatformServiceImpl implements PlatformService {
     }
 
     @Override
-    public PlatformRegistration get(UUID id) {
-        return withoutSecret(find(id));
+    public PlatformRegistration get(PlatformType platform) {
+        return withoutSecret(find(platform));
     }
 
     @Override
-    public PlatformRegistration getByName(PlatformType platform) {
-        return withoutSecret(platforms.findByPlatform(platform)
-                .orElseThrow(() -> new NotFoundException(platform + " is not registered")));
-    }
-
-    @Override
-    public PlatformRegistration update(UUID id, Map<String, String> appConfig) {
-        PlatformRegistration r = find(id);
+    public PlatformRegistration update(PlatformType platform, Map<String, String> appConfig) {
+        PlatformRegistration r = find(platform);
         requireKeys(definitions.get(r.platform()), appConfig);
         log.info("Updating app_config of {}", r.platform());
         return withoutSecret(platforms.save(new PlatformRegistration(r.id(), r.platform(), appConfig, r.enabled(),
@@ -90,8 +83,8 @@ public class PlatformServiceImpl implements PlatformService {
     }
 
     @Override
-    public PlatformRegistration setStatus(UUID id, boolean enabled, String message) {
-        PlatformRegistration r = find(id);
+    public PlatformRegistration setStatus(PlatformType platform, boolean enabled, String message) {
+        PlatformRegistration r = find(platform);
         String status = enabled ? null
                 : message == null || message.isBlank()
                 ? r.platform() + " is currently unavailable. We are working on it." : message;
@@ -102,18 +95,19 @@ public class PlatformServiceImpl implements PlatformService {
 
     @Override
     @Transactional
-    public void delete(UUID id) {
-        PlatformRegistration r = find(id);
-        if (accounts.existsByPlatformId(id)) {
+    public void delete(PlatformType platform) {
+        PlatformRegistration r = find(platform);
+        if (accounts.existsByPlatformId(r.id())) {
             throw new ConflictException("Disconnect the accounts of " + r.platform() + " first");
         }
-        states.deleteByPlatformId(id);
-        platforms.deleteById(id);
+        states.deleteByPlatformId(r.id());
+        platforms.deleteById(r.id());
         log.info("Deleted the registration of {}", r.platform());
     }
 
-    private PlatformRegistration find(UUID id) {
-        return platforms.findById(id).orElseThrow(() -> new NotFoundException("No registration " + id));
+    private PlatformRegistration find(PlatformType platform) {
+        return platforms.findByPlatform(platform)
+                .orElseThrow(() -> new NotFoundException(platform + " is not registered"));
     }
 
     private void requireKeys(PlatformDefinition definition, Map<String, String> appConfig) {

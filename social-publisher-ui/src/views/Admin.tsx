@@ -37,7 +37,7 @@ function PlatformCard({ platform, registration, run }: { platform: SupportedPlat
 
   const save = async (config: AppConfig) => {
     const saved = await run(() =>
-      registration ? api.update(registration.id, config) : api.register(platform.platform, config),
+      registration ? api.update(registration.platform, config) : api.register(platform.platform, config),
     )
     if (saved) setEditing(false)
   }
@@ -76,15 +76,15 @@ function PlatformCard({ platform, registration, run }: { platform: SupportedPlat
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
                 />
-                <button onClick={() => run(() => api.setStatus(registration.id, false, message || undefined))}>Disable</button>
+                <button onClick={() => run(() => api.setStatus(registration.platform, false, message || undefined))}>Disable</button>
               </>
             ) : (
-              <button onClick={() => run(() => api.setStatus(registration.id, true))}>Enable</button>
+              <button onClick={() => run(() => api.setStatus(registration.platform, true))}>Enable</button>
             ))}
           {registration && (
             <button
               className="danger"
-              onClick={() => window.confirm(`Delete the ${name} registration?`) && run(() => api.remove(registration.id))}
+              onClick={() => window.confirm(`Delete the ${name} registration?`) && run(() => api.remove(registration.platform))}
             >
               Delete
             </button>
