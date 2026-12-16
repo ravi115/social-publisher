@@ -9,7 +9,8 @@ import org.junit.jupiter.api.Test;
 
 class TokenCipherTest {
     private final TokenCipher cipher = new TokenCipher(new AppProperties("k",
-            Base64.getEncoder().encodeToString(new byte[32])));
+            Base64.getEncoder().encodeToString(new byte[32]), "https://test.invalid/social-publisher", null,
+            java.util.Map.of()));
 
     @Test
     void roundTripsAndUsesAFreshIv() {

@@ -5,7 +5,8 @@ LABEL org.opencontainers.image.title="social-publisher" \
       org.opencontainers.image.source="https://github.com/ravi115/social-publisher"
 
 # No access log: its request lines would record OAuth login codes.
-RUN sed -i '/AccessLogValve/,/\/>/d' conf/server.xml \
+RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/* \
+    && sed -i '/AccessLogValve/,/\/>/d' conf/server.xml \
     && useradd --system app \
     && mkdir -p /data \
     && chown -R app /data logs temp work webapps conf

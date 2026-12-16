@@ -20,3 +20,20 @@ springdoc:
 app:
   api-key: ${APP_API_KEY}
   encryption-key: ${APP_ENCRYPTION_KEY}
+  # HTTPS address the platforms send users back to, for example https://example.com/social-publisher
+  oauth-redirect-base: ${OAUTH_REDIRECT_BASE:}
+  # Where the browser goes after a sign-in; default: the root of oauth-redirect-base
+  ui-url: ${APP_UI_URL:}
+  platforms:
+    youtube:
+      authorize-url: ${APP_YOUTUBE_AUTHORIZE_URL:https://accounts.google.com}
+      token-url: ${APP_YOUTUBE_TOKEN_URL:https://oauth2.googleapis.com}
+      api-url: ${APP_YOUTUBE_API_URL:https://www.googleapis.com}
+    linkedin:
+      authorize-url: ${APP_LINKEDIN_AUTHORIZE_URL:https://www.linkedin.com}
+      token-url: ${APP_LINKEDIN_TOKEN_URL:https://www.linkedin.com}
+      api-url: ${APP_LINKEDIN_API_URL:https://api.linkedin.com}
+    instagram:
+      authorize-url: ${APP_INSTAGRAM_AUTHORIZE_URL:https://www.facebook.com}
+      token-url: ${APP_INSTAGRAM_TOKEN_URL:https://graph.facebook.com}
+      api-url: ${APP_INSTAGRAM_API_URL:https://graph.facebook.com}

@@ -1,6 +1,6 @@
 # API
 
-**Status: for review, not built.** Base URL: `https://<your domain>/social-publisher`. Every call needs `X-API-Key`. The same contract is in `rest-base/src/main/resources/social-publisher.yaml` (Swagger).
+**Status: built.** Base URL: `https://<your domain>/social-publisher`. Every call needs `X-API-Key`. The same contract is in `rest-base/src/main/resources/social-publisher.yaml` (Swagger).
 
 This is the only way to set client IDs and secrets. Responses never contain `client_secret`.
 
@@ -202,17 +202,17 @@ The page then sends the browser to `authorization_url`. `404` if the platform is
 ```http
 GET /callback/instagram?code=<code>&state=<state>
 ```
-**Response** `302` back to the page:
+**Response** `302` back to the UI (`APP_UI_URL`), with `platform=<NAME>` added to the query:
 
 | Result | Location |
 |---|---|
-| Connected | `/social-publisher/?connected=INSTAGRAM` |
-| User cancelled | `/social-publisher/?error=cancelled` |
-| Unknown, expired or reused `state`, or cookie does not match | `/social-publisher/?error=expired` |
-| A needed permission was not granted | `/social-publisher/?error=permissions` |
-| The platform rejected the sign-in | `/social-publisher/?error=platform` |
-| Unexpected error (the page shows the `500` message) | `/social-publisher/?error=server` |
-| The platform is disabled (the page shows its message) | `/social-publisher/?error=unavailable` |
+| Connected | `/?connected=INSTAGRAM` |
+| User cancelled | `/?error=cancelled` |
+| Unknown, expired or reused `state`, or cookie does not match | `/?error=expired` |
+| A needed permission was not granted | `/?error=permissions` |
+| The platform rejected the sign-in | `/?error=platform` |
+| Unexpected error (the page shows the `500` message) | `/?error=server` |
+| The platform is disabled (the page shows its message) | `/?error=unavailable` |
 
 ### List accounts
 ```http
@@ -254,5 +254,10 @@ X-API-Key: <key>
 ```
 **Response** `204`. Deletes our stored tokens and details. To withdraw access at the platform too, the user removes the app in that platform's settings.
 
-## The page
-`https://<your domain>/social-publisher/` asks for the API key, lists the supported platforms with a **Connect** button for each registered one (greyed out, with the message, if disabled), and lists connected accounts with **Disconnect**.
+## The UI
+A separate container ([Docker](docker.md)) serves the UI at `/` and passes `/social-publisher/*` to the API, so both have one address. It asks for the API key and keeps it in the browser tab.
+
+| Part | Does |
+|---|---|
+| Connect apps | A card per platform with **Connect** (greyed out, with the message, if disabled); connected accounts with **Disconnect** |
+| Admin | Register, change, disable, enable and delete a platform; shows its callback URL |

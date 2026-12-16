@@ -1,1 +1,39 @@
-// The API contract only: src/main/resources/social-publisher.yaml
+// The API contract (src/main/resources/social-publisher.yaml) and the code generated from it.
+plugins {
+    id 'org.openapi.generator' version '7.28.0'
+}
+
+def generated = layout.buildDirectory.dir('generated')
+
+dependencies {
+    api project(':api')
+    api libs.webmvc
+    api libs.validation
+}
+
+openApiGenerate {
+    generatorName = 'spring'
+    inputSpec = "${projectDir}/src/main/resources/social-publisher.yaml"
+    outputDir = generated.get().asFile.path
+    apiPackage = 'com.socialpublisher.cloud.rest.base.api'
+    modelPackage = 'com.socialpublisher.cloud.rest.base.model'
+    cleanupOutput = true
+    globalProperties = [apis: '', models: '']
+    configOptions = [
+            interfaceOnly          : 'true',
+            skipDefaultInterface   : 'true',
+            useSpringBoot4         : 'true',
+            useJackson3            : 'true',
+            useTags                : 'true',
+            openApiNullable        : 'false',
+            useEnumCaseInsensitive : 'true',
+            documentationProvider  : 'none',
+            annotationLibrary      : 'none'
+    ]
+}
+
+sourceSets.main.java.srcDir(generated.map { it.dir('src/main/java') })
+
+tasks.named('compileJava') {
+    dependsOn 'openApiGenerate'
+}

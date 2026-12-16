@@ -1,6 +1,6 @@
 # Low level design
 
-**Status: for review, not built.**
+**Status: built.**
 
 In the class diagrams `-` is private, `+` is public, `#` is protected, `$` is static and `Map` is String to String.
 
@@ -58,7 +58,9 @@ sequenceDiagram
 2. At compile time [OpenAPI Generator](https://openapi-generator.tech/docs/generators/spring) (the maintained form of Swagger Codegen), Gradle plugin `org.openapi.generator` 7.28.0, generates from it into `rest-base/build/generated`.
 3. `rest` implements the generated interface. Generated code is never edited or committed.
 
-Generator settings: `spring`, `interfaceOnly`, `skipDefaultInterface`, `useSpringBoot4`, `useJackson3`, `useTags`, `openApiNullable=false`.
+Generator settings: `spring`, `interfaceOnly`, `skipDefaultInterface`, `useSpringBoot4`, `useJackson3`, `useTags`, `openApiNullable=false`, `useEnumCaseInsensitive`.
+
+**Platform type check:** `platform` is the `Platform` enum in the spec, so an unknown name (such as `SPOTIFY`) is rejected while the request is read, before the service. No separate validator. `RestConfig` applies the same any-case rule to paths and queries, and `ApiErrors` turns the rejection into `400 Invalid platform type. Supported: ...`.
 
 Generated: the interfaces `PlatformApi`, `LoginApi`, `AccountApi` (one per tag) and the models in the YAML.
 
@@ -336,21 +338,17 @@ classDiagram
     +exchangeCode(String code, String redirectUri) TokenSet
     +accounts(TokenSet tokens) List~PlatformAccount~
   }
-  class YouTubeClient {
-    -Map appConfig
-    -PlatformUrls urls
-    -RestClient http
+  class AbstractPlatformClient {
+    <<abstract>>
+    #Map appConfig
+    #PlatformUrls urls
+    #RestClient http
+    #get(URI uri, String bearer) JsonNode
+    #postForm(URI uri, Map fields) JsonNode
   }
-  class LinkedInClient {
-    -Map appConfig
-    -PlatformUrls urls
-    -RestClient http
-  }
-  class InstagramClient {
-    -Map appConfig
-    -PlatformUrls urls
-    -RestClient http
-  }
+  class YouTubeClient
+  class LinkedInClient
+  class InstagramClient
   class PlatformUrls {
     URI authorizeUrl
     URI tokenUrl
@@ -370,9 +368,10 @@ classDiagram
     List~String~ scopes
   }
   PlatformClientFactory ..> PlatformClient
-  PlatformClient <|.. YouTubeClient
-  PlatformClient <|.. LinkedInClient
-  PlatformClient <|.. InstagramClient
+  PlatformClient <|.. AbstractPlatformClient
+  AbstractPlatformClient <|-- YouTubeClient
+  AbstractPlatformClient <|-- LinkedInClient
+  AbstractPlatformClient <|-- InstagramClient
   PlatformClient ..> TokenSet
   PlatformClient ..> PlatformAccount
 ```
@@ -402,7 +401,7 @@ classDiagram
   }
   class AccountEntity {
     -UUID id
-    -UUID platformId
+    -PlatformEntity platform
     -String externalId
     -String username
     -String displayName
@@ -435,7 +434,7 @@ classDiagram
   }
   class OAuthStateEntity {
     -String state
-    -UUID platformId
+    -PlatformEntity platform
     -Instant expiresAt
   }
   AccountRepository --> AccountJpaRepository
@@ -444,7 +443,10 @@ classDiagram
   OAuthStateRepository --> OAuthStateEntity
 ```
 
-The page is `static/index.html` in the root module: plain HTML and JavaScript, served by the app.
+`AccountEntity` and `OAuthStateEntity` refer to `PlatformEntity`, so the database enforces the foreign keys.
+
+### UI
+`social-publisher-ui`: `App` (API key, sections, sign-in result), `views/Connect`, `views/Admin`, `api.ts` (the only code that calls the API).
 
 ### Sign-in, step by step
 ```mermaid

@@ -3,7 +3,7 @@
 <configuration>
     <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
         <encoder>
-            <pattern>%d{yyyy-MM-dd'T'HH:mm:ss.SSSXXX} %-5level [%thread] [req=%X{requestId:-} post=%X{postId:-}] %logger{36} - %replace(%msg%n%ex{full}){'(?i)((?:access_token|refresh_token|client_secret|code|state|X-Amz-Signature|X-Amz-Credential)=|Bearer |"(?:access_token|refresh_token|client_secret)" *: *")[^&amp;" ,\s]+', '$1***'}%nopex</pattern>
+            <pattern>%d{yyyy-MM-dd'T'HH:mm:ss.SSSXXX} %-5level [%thread] [req=%X{requestId:-} post=%X{postId:-}] %logger{36} - %replace(%msg%n%ex{full}){'(?i)((?:access_token|refresh_token|input_token|client_secret|code|state|X-Amz-Signature|X-Amz-Credential)=|Bearer |"(?:access_token|refresh_token|client_secret)" *: *")[^&amp;" ,\s]+', '$1***'}%nopex</pattern>
             <charset>UTF-8</charset>
         </encoder>
     </appender>

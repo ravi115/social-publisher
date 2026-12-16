@@ -1,0 +1,42 @@
+Feature: authorization
+
+  Background:
+    * url baseUrl
+
+  Scenario Outline: <method> <path> needs the right key
+    Given path '<path>'
+    And request ''
+    When method <method>
+    Then status 401
+    And match response == { title: 'Unauthorized', status: 401, detail: 'Missing or wrong X-API-Key' }
+    Given path '<path>'
+    And header X-API-Key = 'wrong'
+    And request ''
+    When method <method>
+    Then status 401
+
+    Examples:
+      | method | path                                                  |
+      | get    | api/platforms                                         |
+      | post   | api/platforms                                         |
+      | get    | api/platforms/supported                               |
+      | get    | api/platforms/name/youtube                            |
+      | get    | api/platforms/00000000-0000-0000-0000-000000000000    |
+      | put    | api/platforms/00000000-0000-0000-0000-000000000000    |
+      | delete | api/platforms/00000000-0000-0000-0000-000000000000    |
+      | put    | api/platforms/00000000-0000-0000-0000-000000000000/status |
+      | post   | api/platforms/youtube/connect                         |
+      | get    | api/accounts                                          |
+      | get    | api/accounts/00000000-0000-0000-0000-000000000000     |
+      | delete | api/accounts/00000000-0000-0000-0000-000000000000     |
+
+  Scenario Outline: <path> is open
+    Given path '<path>'
+    When method get
+    Then status 200
+
+    Examples:
+      | path                   |
+      | swagger-ui/index.html  |
+      | social-publisher.yaml  |
+      | actuator/health        |

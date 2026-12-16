@@ -21,7 +21,7 @@ paths:
       operationId: startSignIn
       summary: Start a sign-in
       parameters:
-      - { name: platform, in: path, required: true, schema: { type: string } }
+      - { name: platform, in: path, required: true, schema: { $ref: '#/components/schemas/Platform' } }
       responses:
         '200':
           description: Where to send the browser; also sets the oauth_state cookie
@@ -40,7 +40,7 @@ paths:
       summary: The platform returns the user here
       security: []
       parameters:
-      - { name: platform, in: path, required: true, description: Lower case, schema: { type: string } }
+      - { name: platform, in: path, required: true, description: Any case, schema: { $ref: '#/components/schemas/Platform' } }
       - { name: code, in: query, schema: { type: string } }
       - { name: state, in: query, schema: { type: string } }
       - { name: error, in: query, schema: { type: string } }
@@ -55,7 +55,7 @@ paths:
       operationId: listAccounts
       summary: List connected accounts
       parameters:
-      - { name: platform, in: query, schema: { type: string } }
+      - { name: platform, in: query, schema: { $ref: '#/components/schemas/Platform' } }
       responses:
         '200':
           description: Accounts
@@ -151,7 +151,7 @@ paths:
         in: path
         required: true
         description: Any case, for example youtube
-        schema: { type: string }
+        schema: { $ref: '#/components/schemas/Platform' }
       responses:
         '200':
           description: The registration
@@ -262,7 +262,7 @@ components:
       type: object
       required: [platform, app_config]
       properties:
-        platform: { type: string, description: 'YOUTUBE, LINKEDIN or INSTAGRAM, in any case', example: LINKEDIN }
+        platform: { $ref: '#/components/schemas/Platform' }
         app_config: { $ref: '#/components/schemas/AppConfig' }
     PlatformUpdateRequest:
       type: object

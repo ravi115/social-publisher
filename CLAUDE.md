@@ -20,7 +20,7 @@ Publishes to YouTube, LinkedIn and Instagram. Gradle multi-module Spring Boot 4.
 - If code has to differ from the documents, change the documents and ask for approval again.
 
 ## Layout and commands
-`social-publisher/` holds the app and the modules `api`, `impl`, `rest`, `rest-base`, `mcp`, `api-test`.
+`social-publisher/` holds the app and the modules `api`, `impl`, `rest`, `rest-base`, `mcp`, `api-test`. `social-publisher-ui/` (beside it) is the web UI.
 `gradle build` in that folder (no wrapper). Docker: `docs/docker.md`.
 
 ## Rules

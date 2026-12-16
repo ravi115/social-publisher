@@ -45,6 +45,7 @@ dependencies {
     implementation libs.actuator
     providedRuntime platform(libs.bom)
     providedRuntime libs.tomcatProvided
+    testImplementation libs.jpa
 }
 
 // A UTC timestamp always increases and edits no file. CI can pass -PbuildNo=<run number>.

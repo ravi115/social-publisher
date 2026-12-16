@@ -10,7 +10,7 @@
 ## Who can do what
 There is one operator, who holds `APP_API_KEY`. Every `/api/**` call needs it in `X-API-Key`, so only the operator can register platforms, start a sign-in, or see and remove accounts.
 
-Open without the key: the page itself (no data until a key is entered), `/callback/**` and the health check.
+Open without the key: the UI itself (no data until a key is entered), Swagger UI and the spec, `/callback/**` and the health check.
 
 ## Sign-in protection
 - `state` is random, works once, expires after 10 minutes and must match a cookie set in the same browser. A link sent by someone else cannot attach their sign-in.
@@ -19,3 +19,5 @@ Open without the key: the page itself (no data until a key is entered), `/callba
 
 ## The page
 The API key is kept in the browser tab only (`sessionStorage`) and is never put in a URL.
+
+The UI and API share one address. The UI sends a content security policy and no referrer. Both ports are published to `127.0.0.1` unless you choose to expose them.

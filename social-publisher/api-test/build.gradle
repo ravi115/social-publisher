@@ -1,0 +1,15 @@
+// Karate API tests against a running image; see docs/test.md.
+dependencies {
+    testImplementation 'io.karatelabs:karate-junit6:2.1.5'
+}
+
+tasks.named('test') {
+    // Needs a running application, so it runs only when its address is given.
+    def baseUrl = providers.gradleProperty('baseUrl')
+    onlyIf { baseUrl.present }
+    systemProperty 'baseUrl', baseUrl.getOrElse('')
+    systemProperty 'apiKey', providers.gradleProperty('apiKey').getOrElse('api-test-key')
+    systemProperty 'mockPort', providers.gradleProperty('mockPort').getOrElse('9099')
+    outputs.upToDateWhen { false }
+    testLogging.showStandardStreams = false
+}

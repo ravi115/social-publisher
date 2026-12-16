@@ -1,35 +1,40 @@
 # Docker
 
-Image base: `tomcat:11.0-jre25-temurin`. Run `gradle build`, then `docker build -t social-publisher .` in `social-publisher/`.
+Two images: the API (`tomcat:11.0-jre25-temurin`) and the UI (Caddy, which serves HTTPS and passes `/social-publisher/*` to the API).
 
 ```bash
-docker run -p 8080:8080 -v social-publisher-data:/data \
-  -e APP_API_KEY=... -e APP_ENCRYPTION_KEY=... social-publisher
+(cd social-publisher && gradle build && docker build -t social-publisher .)
+docker build -t social-publisher-ui social-publisher-ui
+docker network create social-publisher
+
+docker run -d --name social-publisher --network social-publisher -p 127.0.0.1:8080:8080 -v social-publisher-data:/data \
+  -e APP_API_KEY=... -e APP_ENCRYPTION_KEY=... -e OAUTH_REDIRECT_BASE=https://localhost/social-publisher social-publisher
+
+docker run -d --name social-publisher-ui --network social-publisher -p 127.0.0.1:80:80 -p 127.0.0.1:443:443 \
+  -v social-publisher-caddy:/data -e SITE_ADDRESS=https://localhost social-publisher-ui
 ```
 
-Swagger UI: `http://localhost:8080/social-publisher/swagger-ui.html`. Health: `/social-publisher/actuator/health`.
+UI: `https://localhost/`. Swagger UI: `http://localhost:8080/social-publisher/swagger-ui.html`. Health: `/social-publisher/actuator/health`.
+
+For `localhost`, Caddy makes its own certificate, so the browser warns once. For a real domain it gets a public one: set `SITE_ADDRESS` and `OAUTH_REDIRECT_BASE` to the domain and publish ports 80 and 443 to the internet.
 
 | Variable | Required | Purpose |
 |---|---|---|
 | `APP_API_KEY` | yes | Protects `/api/**` |
 | `APP_ENCRYPTION_KEY` | yes | [Encryption](security.md) |
+| `OAUTH_REDIRECT_BASE` | yes | HTTPS address the platforms send users back to |
+| `APP_UI_URL` | no | Where the browser goes after sign-in; default: the root of that address |
 | `DB_URL`, `DB_USER`, `DB_PASSWORD` | no | External database; default is H2 in `/data` |
+| `SITE_ADDRESS` (UI) | no | Address the UI serves; default `https://localhost` |
+| `API_UPSTREAM` (UI) | no | Where the API is; default `social-publisher:8080` |
 
-## Callback URL
-The app needs one more variable at startup. Sign-in works only when the page is opened at this HTTPS address.
-
-| Variable | Value |
-|---|---|
-| `OAUTH_REDIRECT_BASE` | `https://foremo.duckdns.org/social-publisher` |
-
-The app derives one callback URL per platform from it. Register each in that platform's developer portal, exactly:
+## Callback URLs
+Register in each platform's developer portal, exactly (for local use):
 
 ```text
-https://foremo.duckdns.org/social-publisher/callback/youtube
-https://foremo.duckdns.org/social-publisher/callback/linkedin
-https://foremo.duckdns.org/social-publisher/callback/instagram
+https://localhost/social-publisher/callback/youtube
+https://localhost/social-publisher/callback/linkedin
+https://localhost/social-publisher/callback/instagram
 ```
 
-It must be HTTPS, ended by a reverse proxy or load balancer in front of the container.
-
-`foremo.duckdns.org` is this project owner's address, on the free DuckDNS service: for building and testing. Anyone else who installs the app uses their own domain. Move to an owned domain before other people sign in.
+For public use replace `localhost` with your domain. `foremo.duckdns.org` is this project owner's test address; it needs ports 80 and 443 forwarded to the machine.

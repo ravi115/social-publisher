@@ -1,10 +1,10 @@
 # Test
 
-**Status: for review, not built.**
+**Status: built.**
 
 | Level | Tests | Tool | Runs |
 |---|---|---|---|
-| API (main) | Every endpoint of the running Docker image | [Karate](https://docs.karatelabs.io) 2 (`karate-junit6` 2.1.4) | `gradle :api-test:test -PbaseUrl=...` |
+| API (main) | Every endpoint of the running Docker image | [Karate](https://docs.karatelabs.io) 2 (`karate-junit6` 2.1.4) | `api-test/run.sh h2`, `postgres` or `mysql` |
 | Unit | Classes on their own: [cases in the LLD](lld.md#unit-tests) | JUnit, Mockito, AssertJ | `gradle build` |
 | Manual | Real sign-in and the page | A browser | Before a release |
 
@@ -21,7 +21,7 @@ flowchart LR
 - The tests live in the module `social-publisher/api-test` and call the image as a client would.
 - No real platform is called. The platform URLs are [configuration](lld.md#platform-clients), pointed at the mock.
 - A sign-in is tested end to end: connect, take `state` and the cookie, call the callback with a test code.
-- The whole suite runs once on each database: H2, PostgreSQL, MySQL.
+- `api-test/run.sh <database>` starts throwaway containers, runs the suite and removes them. Run it once for each of H2, PostgreSQL and MySQL.
 - Each scenario removes what it creates.
 
 ## API test cases

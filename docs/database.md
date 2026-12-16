@@ -1,6 +1,6 @@
 # Database
 
-**Status: for review, not built.**
+**Status: built.**
 
 ```mermaid
 erDiagram

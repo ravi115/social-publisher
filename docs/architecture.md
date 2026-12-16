@@ -11,7 +11,9 @@ social-publisher is one API for publishing to YouTube, LinkedIn and Instagram, u
 
 ```mermaid
 flowchart LR
-  U[Operator] -->|Page or REST, X-API-Key| S[social-publisher]
+  U[Operator] -->|HTTPS| W[social-publisher-ui]
+  W -->|REST, X-API-Key| S[social-publisher]
+  U -.->|REST or Swagger| S
   S --> D[(Database)]
   S -->|sign-in, later publishing| P[YouTube, LinkedIn, Instagram]
 ```
@@ -27,6 +29,7 @@ Multi-module Gradle project (Java 25, Spring Boot 4.2), a WAR on Tomcat. Class-l
 | `api` | Service interfaces and domain types | `com.socialpublisher.cloud.api` |
 | `impl` | Services and database layer | `com.socialpublisher.cloud.impl` |
 | `mcp` | MCP definition and implementation (later) | `com.socialpublisher.cloud.mcp` |
+| `social-publisher-ui` (beside `social-publisher/`) | The UI: React and TypeScript, served by Caddy in its own container | none |
 | `api-test` | [API tests](test.md) (Karate) against the running image; not part of the WAR | none |
 
 `gradle build` produces `build/libs/social-publisher-<buildNo>.war`; `buildNo` is a UTC timestamp, or `-PbuildNo=42`.
