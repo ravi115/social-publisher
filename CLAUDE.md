@@ -10,6 +10,7 @@ Publishes to YouTube, LinkedIn and Instagram. Gradle multi-module Spring Boot 4.
 - Review design with the owner before coding: give pros, cons and what could be better.
 - After a verified change, commit and push.
 - Keep `docs/` current: record each new requirement in the matching file.
+- Check `knowledgebase/curl/` (platform API reference with curl) before designing or changing a platform adapter; update it when an API differs from it.
 
 ## Layout
 - The Gradle project is `social-publisher/`, with its modules inside it. Run Gradle and Docker there.
