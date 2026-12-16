@@ -69,7 +69,7 @@ Our app checks `state`, exchanges the code, stores the encrypted tokens and repl
 
 ```json
 { "id": "3f2b8c1e-5d4a-4e7f-9a10-2b6c8d0e1f23", "platform": "YOUTUBE", "externalId": "UC...",
-  "displayName": "My channel", "expiresAt": "2027-02-13T18:00:00Z" }
+  "displayName": "My channel", "expiresAt": "2026-12-15T19:00:00Z" }
 ```
 
 So in the app nobody copies a code. The curl steps below do the same exchange by hand: they use `state=abc123`, which our app rejects without using the code, so you can copy the code from the address bar.
