@@ -27,5 +27,6 @@ Multi-module Gradle project (Java 25, Spring Boot 4.2), a WAR on Tomcat. Class-l
 | `api` | Service interfaces and domain types | `com.socialpublisher.cloud.api` |
 | `impl` | Services and database layer | `com.socialpublisher.cloud.impl` |
 | `mcp` | MCP definition and implementation (later) | `com.socialpublisher.cloud.mcp` |
+| `api-test` | [API tests](test.md) (Karate) against the running image; not part of the WAR | none |
 
 `gradle build` produces `build/libs/social-publisher-<buildNo>.war`; `buildNo` is a UTC timestamp, or `-PbuildNo=42`.

@@ -9,7 +9,7 @@ Publishes to YouTube, LinkedIn and Instagram. Gradle multi-module Spring Boot 4.
 - Commit and push after a verified change; keep `docs/` current.
 
 ## Approval gate
-1. Write or update the documents first: `docs/api.md`, `social-publisher.yaml`, `docs/database.md`, `docs/lld.md`, `docs/architecture.md`.
+1. Write or update the documents first: `docs/api.md`, `social-publisher.yaml`, `docs/database.md`, `docs/lld.md`, `docs/architecture.md`, `docs/test.md`.
 2. Stop and let the owner review them.
 3. Generate or write code **only after the owner says "approve"** for that part.
 
@@ -20,7 +20,7 @@ Publishes to YouTube, LinkedIn and Instagram. Gradle multi-module Spring Boot 4.
 - If code has to differ from the documents, change the documents and ask for approval again.
 
 ## Layout and commands
-`social-publisher/` holds the app and the modules `api`, `impl`, `rest`, `rest-base`, `mcp`.
+`social-publisher/` holds the app and the modules `api`, `impl`, `rest`, `rest-base`, `mcp`, `api-test`.
 `gradle build` in that folder (no wrapper). Docker: `docs/docker.md`.
 
 ## Rules

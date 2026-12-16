@@ -338,15 +338,23 @@ classDiagram
   }
   class YouTubeClient {
     -Map appConfig
+    -PlatformUrls urls
     -RestClient http
   }
   class LinkedInClient {
     -Map appConfig
+    -PlatformUrls urls
     -RestClient http
   }
   class InstagramClient {
     -Map appConfig
+    -PlatformUrls urls
     -RestClient http
+  }
+  class PlatformUrls {
+    URI authorizeUrl
+    URI tokenUrl
+    URI apiUrl
   }
   class TokenSet {
     String accessToken
@@ -370,6 +378,8 @@ classDiagram
 ```
 
 Each client implements all four `PlatformClient` methods. The factory creates a client on first use, keeps it in `cache` (platform ID to client) and rebuilds it when `updated_at` changes.
+
+Each platform's three URLs come from configuration (`app.platforms.<name>.authorize-url`, `token-url`, `api-url`) and default to the platform's real addresses. [API tests](test.md) point them at a mock, so the tested code is the shipped code.
 
 ### Database layer
 Stores the [account and oauth_state tables](database.md). Tokens are encrypted in `AccountRepository`.
@@ -476,3 +486,23 @@ sequenceDiagram
 | LinkedIn | `accessToken` | `v2/userinfo`; `scope` in the token response | `openid`, `profile`, `w_member_social` |
 
 Payloads: [knowledgebase](../knowledgebase/curl/). Renewing tokens is part of publishing, which uses them.
+
+## Unit tests
+JUnit, Mockito and AssertJ, in the module of the class under test. API level cases are in [test](test.md).
+
+| Class | Cases |
+|---|---|
+| `AuthFilter` | Unauthorized: `401` body written, chain not called. Authorized: chain called. Paths outside `/api/` skipped |
+| `ApiKeyAuthenticator` | Right, wrong, missing and empty key; no start without `APP_API_KEY` |
+| `TokenCipher` | Decrypts what it encrypted; different output each time; altered text or wrong key fails |
+| `PlatformType` | Any case accepted; unknown name rejected |
+| Definitions | Each returns the keys, post types and operations in the table above |
+| `PlatformServiceImpl` | Missing key; duplicate; secret never returned; enable clears the message; delete refused with accounts |
+| `PlatformRepository` | `app_config` is encrypted in the table and reads back the same |
+| `AccountRepository` | Tokens are encrypted in the table; same account updates one row |
+| `SignInServiceImpl` | Every `SignInResult`; `state` used once and ignored after 10 minutes; nothing saved on failure |
+| `PlatformClientFactory` | Client kept; rebuilt after `updated_at` changes |
+| Each `PlatformClient` | Authorization URL; request and response of token and account calls; platform error |
+| `Account` | `EXPIRED` only when expired with no refresh token |
+| `ApiErrors` | Each exception to its status; `500` has the fixed message and no internal detail |
+| Log masking | Tokens, secrets and codes never appear in a log line |
