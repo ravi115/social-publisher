@@ -75,7 +75,7 @@ X-API-Key: <key>
     "required_config": ["client_id", "client_secret", "scope", "Linkedin-Version", "X-Restli-Protocol-Version"],
     "post_types": ["TEXT", "IMAGE", "MULTI_IMAGE", "VIDEO"], "can_get": false, "can_delete": true },
   { "platform": "INSTAGRAM", "registered": false,
-    "required_config": ["client_id", "client_secret", "scope", "api_version"],
+    "required_config": ["client_id", "client_secret", "config_id", "api_version"],
     "post_types": ["IMAGE", "REEL", "CAROUSEL", "STORY"], "can_get": true, "can_delete": false }
 ]
 ```

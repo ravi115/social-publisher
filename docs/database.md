@@ -49,18 +49,19 @@ Where a platform is registered. One row per platform.
   "Linkedin-Version": "202611", "X-Restli-Protocol-Version": "2.0.0" }
 ```
 
-### Instagram
-| Key | Used as |
-|---|---|
-| `client_id` | The Instagram App ID; sign-in and token requests |
-| `client_secret` | The Instagram App Secret; token requests |
-| `scope` | Sign-in request |
-| `api_version` | Version part of the URL |
+### Instagram (unified login)
+| Key | Where you get it | Used as |
+|---|---|---|
+| `client_id` | Meta App ID (App settings > Basic) | Sign-in and token requests |
+| `client_secret` | Meta App Secret (same page) | Token requests |
+| `config_id` | The login configuration's ID (Facebook Login for Business > Configurations) | Sign-in request |
+| `api_version` | We choose it | Version part of the URL |
 
 ```json
-{ "client_id": "...", "client_secret": "...", "scope": "instagram_business_basic,instagram_business_content_publish",
-  "api_version": "v27.0" }
+{ "client_id": "...", "client_secret": "...", "config_id": "...", "api_version": "v27.0" }
 ```
+
+There is no `scope`: the permissions are chosen inside the login configuration. It must hold only `instagram_basic` and `instagram_content_publish`.
 
 **Not in this table:** platform addresses (in the code of that platform), the callback URL (derived, see [docker](docker.md)), the sign-in code (used once, never stored).
 

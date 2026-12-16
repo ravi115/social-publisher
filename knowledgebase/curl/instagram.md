@@ -1,16 +1,16 @@
 # Instagram API calls (your own professional account)
 
-Image, reel, carousel and story posts; get a post. From the official docs, checked 2026-12-15. None of these calls has been run yet.
+Image, reel, carousel and story posts; get a post. From the official docs, checked 2026-12-15. Only S3 has been run so far.
 
-> [!CAUTION]
-> Meta's migration guide says newly created apps **can't** set up "Instagram API with Instagram Login", used below; its "Create an app" page says it is added automatically. Check the app dashboard first.
+This uses **Instagram API with Unified Login** (Meta App ID and secret, host `graph.facebook.com`).
 
 ## Setup
 - Developer portal: https://developers.facebook.com/apps/
-- Create an app, add **Instagram**, open **API setup with Instagram login**, add your professional account as a tester.
-- Register the callback URL `https://<your domain>/social-publisher/callback/instagram` (domain not chosen yet; not GitHub Pages, which cannot run the app).
-- Keep the **Instagram** App ID and App Secret (from the business login settings).
-- Docs: [sign-in](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/business-login), [publishing](https://developers.facebook.com/documentation/instagram-platform/content-publishing)
+- Create an app, connect a business portfolio, set up Instagram with unified login, and add your professional Instagram account as a tester.
+- Create a **login configuration** with only `instagram_basic` and `instagram_content_publish`. Keep its ID (`config_id`).
+- Register the callback URL `https://<your domain>/social-publisher/callback/instagram`.
+- Keep the **Meta App ID** and **App Secret** (App settings > Basic).
+- Docs: [authentication](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login/authentication), [publishing](https://developers.facebook.com/documentation/instagram-platform/content-publishing)
 
 ---
 
@@ -18,58 +18,34 @@ Image, reel, carousel and story posts; get a post. From the official docs, check
 
 ### S1. Ask the user to approve
 ```http
-GET https://www.instagram.com/oauth/authorize
+GET https://www.facebook.com/dialog/oauth
     ?client_id=<app_id>
+    &config_id=<config_id>
     &redirect_uri=<callback URL>
     &response_type=code
     &state=<random>
-    &scope=instagram_business_basic,instagram_business_content_publish
 ```
-**Response:** browser returns to `<callback URL>?code=<code>&state=<state>#_` (drop `#_`)
+**Response:** browser returns to `<callback URL>?code=<code>&state=<state>`
 
-### S2. Get a 1-hour token
+### S2. Get the token
 ```http
-POST https://api.instagram.com/oauth/access_token
-Content-Type: multipart/form-data
-```
-**Request**
-```http
-client_id=<app_id>
-client_secret=<app_secret>
-grant_type=authorization_code
-redirect_uri=<callback URL>
-code=<code>
+GET https://graph.facebook.com/v27.0/oauth/access_token
+    ?client_id=<app_id>&client_secret=<app_secret>&redirect_uri=<callback URL>&code=<code>
 ```
 **Response** `200`
 ```json
-{ "data": [ { "access_token": "<short token>", "user_id": "<id>", "permissions": "..." } ] }
+{ "access_token": "<token>" }
 ```
+How long it lasts is set by the login configuration (the test token made in the dashboard does not expire).
 
-### S3. Swap for a 60-day token
+### S3. Which Instagram accounts
 ```http
-GET https://graph.instagram.com/access_token
-    ?grant_type=ig_exchange_token&client_secret=<app_secret>&access_token=<short token>
-```
-**Response** `200`
-```json
-{ "access_token": "<long token>", "token_type": "bearer", "expires_in": 5183944 }
-```
-
-### S4. Renew (token older than 24 hours, not expired)
-```http
-GET https://graph.instagram.com/refresh_access_token
-    ?grant_type=ig_refresh_token&access_token=<long token>
-```
-**Response:** same shape as S3.
-
-### S5. Who is the user
-```http
-GET https://graph.instagram.com/v27.0/me?fields=user_id,username
+GET https://graph.facebook.com/v27.0/me/assigned_instagram_accounts?fields=id,username
 Authorization: Bearer <access_token>
 ```
-**Response** `200`
+**Response** `200` (tried 2026-12-15, works)
 ```json
-{ "data": [ { "user_id": "<ig_user_id>", "username": "<name>" } ] }
+{ "data": [ { "id": "<ig_user_id>", "username": "<name>" } ] }
 ```
 
 ---
@@ -79,7 +55,7 @@ Create a **container** → wait until it is ready → **publish** it. Instagram 
 
 ### P1. Create a container
 ```http
-POST https://graph.instagram.com/v27.0/<ig_user_id>/media
+POST https://graph.facebook.com/v27.0/<ig_user_id>/media
 Authorization: Bearer <access_token>
 Content-Type: application/json
 ```
@@ -140,7 +116,7 @@ Polls and comment prompts need Facebook Login, so they are not available here. S
 
 ### P2. Wait until ready
 ```http
-GET https://graph.instagram.com/v27.0/<container_id>?fields=status_code
+GET https://graph.facebook.com/v27.0/<container_id>?fields=status_code
 Authorization: Bearer <access_token>
 ```
 **Response** `200`
@@ -151,7 +127,7 @@ Check once a minute for up to 5 minutes. `IN_PROGRESS` wait; `FINISHED` publish;
 
 ### P3. Publish
 ```http
-POST https://graph.instagram.com/v27.0/<ig_user_id>/media_publish
+POST https://graph.facebook.com/v27.0/<ig_user_id>/media_publish
 Authorization: Bearer <access_token>
 Content-Type: application/json
 ```
@@ -168,7 +144,7 @@ Content-Type: application/json
 
 ## Get a post
 ```http
-GET https://graph.instagram.com/v27.0/<media_id>?fields=id,permalink,media_type,timestamp
+GET https://graph.facebook.com/v27.0/<media_id>?fields=id,permalink,media_type,timestamp
 Authorization: Bearer <access_token>
 ```
 **Response** `200`
@@ -177,7 +153,7 @@ Authorization: Bearer <access_token>
 ```
 
 ## Delete a post
-> **Not available to us.** Delete is offered only with Facebook Login, not Instagram Login. Posts must be deleted in the Instagram app.
+> **Not available to us.** Meta documents delete only for the older Facebook Login setup, not for unified login. Posts must be deleted in the Instagram app.
 
 ---
 
@@ -197,8 +173,7 @@ Authorization: Bearer <access_token>
 
 ```text
 CONNECT ACCOUNT
-  S1 authorize -> S2 access_token -> S3 long token -> S5 me
-  (S4 renews the token before 60 days)
+  S1 dialog/oauth -> S2 access_token -> S3 assigned_instagram_accounts
 
 A) IMAGE
   P1 container(image_url) -> P2 wait -> P3 publish
@@ -217,5 +192,5 @@ E) GET A POST
   GET /<media_id>
 
 F) DELETE A POST
-  not possible with Instagram Login
+  not possible with unified login
 ```
