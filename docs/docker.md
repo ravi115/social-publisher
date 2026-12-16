@@ -20,14 +20,16 @@ At startup the app will take one more variable:
 
 | Variable | Value |
 |---|---|
-| `OAUTH_REDIRECT_BASE` | `https://<your domain>/social-publisher` |
+| `OAUTH_REDIRECT_BASE` | `https://foremo.duckdns.org/social-publisher` |
 
 The app derives one callback URL per platform from it. Register each in that platform's developer portal, exactly:
 
 ```text
-https://<your domain>/social-publisher/callback/youtube
-https://<your domain>/social-publisher/callback/linkedin
-https://<your domain>/social-publisher/callback/instagram
+https://foremo.duckdns.org/social-publisher/callback/youtube
+https://foremo.duckdns.org/social-publisher/callback/linkedin
+https://foremo.duckdns.org/social-publisher/callback/instagram
 ```
 
-It must be HTTPS, ended by a reverse proxy or load balancer in front of the container. The domain is not chosen yet.
+It must be HTTPS, ended by a reverse proxy or load balancer in front of the container.
+
+`foremo.duckdns.org` is this project owner's address, on the free DuckDNS service: for building and testing. Anyone else who installs the app uses their own domain. Move to an owned domain before other people sign in.
