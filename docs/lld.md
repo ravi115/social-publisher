@@ -2,19 +2,53 @@
 
 **Status: for review, not built.**
 
-## API key filter
-`ApiKeyFilter` (`rest`) is a servlet filter that checks `X-API-Key` on every `/api/**` request. A missing or wrong key is answered by the filter itself with `401`, so no controller runs.
+In the class diagrams `-` is private, `+` is public, `#` is protected, `$` is static and `Map` is String to String.
+
+## Auth filter
+`AuthFilter` is a servlet filter in `rest`. It runs before every `/api/**` request and answers `401` itself, so no controller runs for an unauthorized request. How a request is checked sits behind `RequestAuthenticator`: today `ApiKeyAuthenticator` (`X-API-Key`). Another method replaces that one class, not the filter or the controllers.
 
 ```mermaid
-flowchart LR
-  R[Request to /api/...] --> F{ApiKeyFilter:<br>key matches APP_API_KEY?}
-  F -->|no| U[401, stops here]
-  F -->|yes| C[Controller]
+classDiagram
+  class AuthFilter {
+    -RequestAuthenticator authenticator
+    -ObjectMapper json
+    #shouldNotFilter(HttpServletRequest request) boolean
+    #doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain) void
+    -reject(HttpServletResponse response) void
+  }
+  class RequestAuthenticator {
+    <<interface>>
+    +authenticate(HttpServletRequest request) boolean
+  }
+  class ApiKeyAuthenticator {
+    -byte[] expectedKey
+    +authenticate(HttpServletRequest request) boolean
+  }
+  AuthFilter --> RequestAuthenticator
+  RequestAuthenticator <|.. ApiKeyAuthenticator
 ```
 
-- The `401` body has the same format as other errors (`application/problem+json`): `{ "title": "Unauthorized", "status": 401, "detail": "Missing or wrong X-API-Key" }`.
+```mermaid
+sequenceDiagram
+  participant C as Client
+  participant F as AuthFilter
+  participant A as ApiKeyAuthenticator
+  participant R as Controller
+  C->>F: request to /api/...
+  F->>A: authenticate(request)
+  alt not authorized
+    A-->>F: false
+    F-->>C: 401 problem+json
+  else authorized
+    A-->>F: true
+    F->>R: chain.doFilter(request, response)
+    R-->>C: response
+  end
+```
+
+- `401` body: `{ "title": "Unauthorized", "status": 401, "detail": "Missing or wrong X-API-Key" }`.
 - Keys are compared in constant time. The method and path of a rejected request are logged; the key is not.
-- No key needed: `/callback/*`, the page, Swagger UI, the spec and the health check.
+- Not filtered: `/callback/*`, the page, Swagger UI, the spec and the health check.
 - The app will not start without `APP_API_KEY`.
 
 ## Platform registration
@@ -28,58 +62,187 @@ Generator settings: `spring`, `interfaceOnly`, `skipDefaultInterface`, `useSprin
 
 Generated: the interfaces `PlatformApi`, `LoginApi`, `AccountApi` (one per tag) and the models in the YAML.
 
-### Classes
-| Module | Class | Does |
-|---|---|---|
-| `rest` | `PlatformRegistrationController implements PlatformApi` | Converts between generated models and domain types; no logic |
-| `api` | `PlatformService` | `register`, `list`, `listSupported`, `get`, `getByName`, `update`, `setStatus`, `delete` |
-| `api` | `PlatformType` | `YOUTUBE`, `LINKEDIN`, `INSTAGRAM`; lookup ignores case |
-| `api` | `PlatformRegistration`, `PlatformDescriptor`, `PostType`, `Operation` | Domain types |
-| `impl` | `PlatformServiceImpl` | Rules: known name, required keys, one per platform, secret never returned |
-| `impl` | `PlatformDefinition` | Interface, one per platform: `app_config` keys, post types, operations |
-| `impl` | `YouTubeDefinition`, `LinkedInDefinition`, `InstagramDefinition` | The three definitions |
-| `impl` | `PlatformEntity`, `PlatformJpaRepository`, `PlatformRepository` | Database layer for the [platform table](database.md) |
-| `impl` | `TokenCipher` | Encrypts `app_config` on save, decrypts on read |
-
-`PlatformRepository` is the only class that sees the encrypted text.
-
-### Definition and `app_config`
-A definition is code: it says what a platform needs and offers. `app_config` is data: your values for it, stored in the database.
-
-| | Definition | `app_config` |
-|---|---|---|
-| Example for LinkedIn | keys `client_id`, `client_secret`, `scope`, `Linkedin-Version`, `X-Restli-Protocol-Version`; its post types and operations | `"client_id": "86ab..."`, `"Linkedin-Version": "202611"`, ... |
-| Written by | The developer | The operator, when registering |
-| Stored in | The code | `platform.app_config`, encrypted |
-| Changes by | A new release | `PUT /api/platforms/{id}` |
-
-Registration checks `app_config` against the definition's keys. The definition makes no calls to the platform; that is the job of the client (`LinkedInClient` and the others, below).
+### Controller and service
+`rest` converts between generated models and domain types, with no logic. `api` holds the interface and types, `impl` the rules.
 
 ```mermaid
 classDiagram
-  PlatformApi <|.. PlatformRegistrationController
+  class PlatformRegistrationController {
+    -PlatformService platformService
+    +registerPlatform(PlatformRegistrationRequest request) ResponseEntity
+    +listPlatforms() ResponseEntity
+    +listSupportedPlatforms() ResponseEntity
+    +getPlatformByName(String platform) ResponseEntity
+    +getPlatform(UUID id) ResponseEntity
+    +updatePlatform(UUID id, PlatformUpdateRequest request) ResponseEntity
+    +setPlatformStatus(UUID id, PlatformStatusRequest request) ResponseEntity
+    +deletePlatform(UUID id) ResponseEntity
+  }
+  class PlatformService {
+    <<interface>>
+    +register(String platform, Map appConfig) PlatformRegistration
+    +list() List~PlatformRegistration~
+    +listSupported() List~PlatformDescriptor~
+    +get(UUID id) PlatformRegistration
+    +getByName(String platform) PlatformRegistration
+    +update(UUID id, Map appConfig) PlatformRegistration
+    +setStatus(UUID id, boolean enabled, String message) PlatformRegistration
+    +delete(UUID id) void
+  }
+  class PlatformServiceImpl {
+    -PlatformRepository platforms
+    -AccountRepository accounts
+    -List~PlatformDefinition~ definitions
+    -String redirectBase
+    -requireKeys(PlatformDefinition definition, Map appConfig) void
+  }
+  class PlatformRegistration {
+    UUID id
+    PlatformType platform
+    Map appConfig
+    boolean enabled
+    String statusMessage
+    String callbackUrl
+    Instant createdAt
+    Instant updatedAt
+  }
+  class PlatformDescriptor {
+    PlatformType platform
+    boolean registered
+    Boolean enabled
+    String message
+    List~String~ appConfigKeys
+    List~PostType~ postTypes
+    List~Operation~ operations
+  }
+  class PlatformType {
+    <<enumeration>>
+    YOUTUBE
+    LINKEDIN
+    INSTAGRAM
+    +from(String name)$ PlatformType
+  }
   PlatformRegistrationController --> PlatformService
   PlatformService <|.. PlatformServiceImpl
-  PlatformServiceImpl --> PlatformRepository
-  PlatformServiceImpl --> PlatformDefinition
-  PlatformRepository --> PlatformJpaRepository
-  PlatformRepository --> TokenCipher
+  PlatformService ..> PlatformRegistration
+  PlatformService ..> PlatformDescriptor
+  PlatformRegistration --> PlatformType
+```
+
+### Definitions
+A definition is code: it says what a platform needs and offers. `app_config` is data: your values for it, stored in the database.
+
+```mermaid
+classDiagram
+  class PlatformDefinition {
+    <<interface>>
+    +platform() PlatformType
+    +appConfigKeys() List~String~
+    +postTypes() List~PostType~
+    +operations() List~Operation~
+  }
+  class YouTubeDefinition {
+    +platform() PlatformType
+    +appConfigKeys() List~String~
+    +postTypes() List~PostType~
+    +operations() List~Operation~
+  }
+  class LinkedInDefinition {
+    +platform() PlatformType
+    +appConfigKeys() List~String~
+    +postTypes() List~PostType~
+    +operations() List~Operation~
+  }
+  class InstagramDefinition {
+    +platform() PlatformType
+    +appConfigKeys() List~String~
+    +postTypes() List~PostType~
+    +operations() List~Operation~
+  }
+  class PostType {
+    <<enumeration>>
+    TEXT
+    IMAGE
+    CAROUSEL
+    VIDEO
+    REEL
+    STORY
+  }
+  class Operation {
+    <<enumeration>>
+    PUBLISH
+    GET
+    DELETE
+  }
   PlatformDefinition <|.. YouTubeDefinition
   PlatformDefinition <|.. LinkedInDefinition
   PlatformDefinition <|.. InstagramDefinition
+  PlatformDefinition ..> PostType
+  PlatformDefinition ..> Operation
+```
+
+What each one returns:
+
+| Method | `YouTubeDefinition` | `LinkedInDefinition` | `InstagramDefinition` |
+|---|---|---|---|
+| `platform()` | `YOUTUBE` | `LINKEDIN` | `INSTAGRAM` |
+| `appConfigKeys()` | `client_id`, `client_secret`, `scope` | `client_id`, `client_secret`, `scope`, `Linkedin-Version`, `X-Restli-Protocol-Version` | `client_id`, `client_secret`, `config_id`, `api_version` |
+| `postTypes()` | `VIDEO` | `TEXT`, `IMAGE`, `CAROUSEL`, `VIDEO` | `IMAGE`, `REEL`, `CAROUSEL`, `STORY` |
+| `operations()` | `PUBLISH`, `GET`, `DELETE` | `PUBLISH`, `DELETE` | `PUBLISH`, `GET` |
+
+### Database layer
+Stores the [platform table](database.md). `PlatformRepository` is the only class that sees the encrypted text.
+
+```mermaid
+classDiagram
+  class PlatformRepository {
+    -PlatformJpaRepository jpa
+    -TokenCipher cipher
+    -ObjectMapper json
+    +save(PlatformRegistration registration) PlatformRegistration
+    +findById(UUID id) Optional~PlatformRegistration~
+    +findByPlatform(PlatformType platform) Optional~PlatformRegistration~
+    +findAll() List~PlatformRegistration~
+    +deleteById(UUID id) void
+  }
+  class PlatformJpaRepository {
+    <<interface>>
+    +findByPlatform(PlatformType platform) Optional~PlatformEntity~
+  }
+  class PlatformEntity {
+    -UUID id
+    -PlatformType platform
+    -String appConfig
+    -boolean enabled
+    -String statusMessage
+    -Instant createdAt
+    -Instant updatedAt
+  }
+  class TokenCipher {
+    -SecretKeySpec key
+    -SecureRandom random
+    +encrypt(String plain) String
+    +decrypt(String encoded) String
+  }
+  PlatformRepository --> PlatformJpaRepository
+  PlatformRepository --> TokenCipher
+  PlatformJpaRepository --> PlatformEntity
 ```
 
 ### Register, step by step
 ```mermaid
 sequenceDiagram
   participant C as Client
+  participant F as AuthFilter
   participant R as PlatformRegistrationController
   participant S as PlatformServiceImpl
   participant D as PlatformRepository
-  C->>R: POST /api/platforms
-  R->>S: register(name, appConfig)
-  S->>S: known name, required keys
-  S->>D: save
+  C->>F: POST /api/platforms
+  F->>F: authenticate, 401 stops here
+  F->>R: registerPlatform(request)
+  R->>S: register(platform, appConfig)
+  S->>S: PlatformType.from(platform), requireKeys
+  S->>D: save(registration)
   D->>D: encrypt app_config, insert
   D-->>S: registration
   S-->>R: registration without client_secret
@@ -92,46 +255,217 @@ sequenceDiagram
 | Unknown name, missing key | `400` |
 | Not found | `404` |
 | Already registered (also enforced by the unique column) | `409` |
+| Platform disabled | `503` (`PlatformUnavailableException`) |
 | Anything unexpected | `500` with the fixed message in [api](api.md); `ApiErrors` logs the stack trace |
 
 `callback_url` is `OAUTH_REDIRECT_BASE` + `/callback/` + the name in lower case. The app will not start without an HTTPS `OAUTH_REDIRECT_BASE`.
 
-Disabled platforms: `SignInServiceImpl` checks `enabled` before starting and completing a sign-in and throws `PlatformUnavailableException` (`api`), which becomes `503`. Publishing will use the same check.
-
-Adding a platform: one new `PlatformType` value and one new `PlatformDefinition`; no table or API change.
+Adding a platform: one new `PlatformType` value, one `PlatformDefinition` and one `PlatformClient`; no table or API change.
 
 ## Sign-in and accounts
 
-### Classes
-| Module | Class | Does |
-|---|---|---|
-| `rest` | `LoginController implements LoginApi` | Starts sign-in, sets the cookie, handles the callback, redirects |
-| `rest` | `AccountController implements AccountApi` | List, get, disconnect |
-| `api` | `SignInService`, `AccountService` | Service interfaces |
-| `api` | `PlatformClient` | `authorizationUrl`, `exchangeCode`, `accounts` |
-| `impl` | `SignInServiceImpl`, `AccountServiceImpl` | The rules |
-| `impl` | `PlatformClientFactory` | Creates a client on first use from `app_config`, keeps it, rebuilds it when `updated_at` changes |
-| `impl` | `YouTubeClient`, `LinkedInClient`, `InstagramClient` | The calls to each platform |
-| `impl` | `AccountEntity`, `AccountRepository`, `OAuthStateEntity`, `OAuthStateRepository` | Database layer; tokens encrypted here |
-| root | `static/index.html` | The page: plain HTML and JavaScript, served by the app |
+### Controllers and services
+```mermaid
+classDiagram
+  class LoginController {
+    -SignInService signInService
+    +startSignIn(String platform) ResponseEntity
+    +completeSignIn(String platform, String code, String state, String error, String oauthState) ResponseEntity
+  }
+  class AccountController {
+    -AccountService accountService
+    +listAccounts(String platform) ResponseEntity
+    +getAccount(UUID id) ResponseEntity
+    +disconnectAccount(UUID id) ResponseEntity
+  }
+  class SignInService {
+    <<interface>>
+    +start(PlatformType platform) SignInStart
+    +complete(PlatformType platform, String code, String state, String error, String cookieState) SignInResult
+  }
+  class SignInServiceImpl {
+    -PlatformRepository platforms
+    -OAuthStateRepository states
+    -AccountRepository accounts
+    -PlatformClientFactory clients
+    -String redirectBase
+  }
+  class AccountService {
+    <<interface>>
+    +list(PlatformType platform) List~Account~
+    +get(UUID id) Account
+    +disconnect(UUID id) void
+  }
+  class AccountServiceImpl {
+    -AccountRepository accounts
+  }
+  class SignInStart {
+    String authorizationUrl
+    String state
+  }
+  class SignInResult {
+    <<enumeration>>
+    CONNECTED
+    CANCELLED
+    EXPIRED
+    PERMISSIONS
+    PLATFORM
+    UNAVAILABLE
+  }
+  LoginController --> SignInService
+  AccountController --> AccountService
+  SignInService <|.. SignInServiceImpl
+  AccountService <|.. AccountServiceImpl
+  SignInService ..> SignInStart
+  SignInService ..> SignInResult
+```
+
+### Platform clients
+A client makes the calls to one platform, using that platform's `app_config`.
+
+```mermaid
+classDiagram
+  class PlatformClientFactory {
+    -Map cache
+    +clientFor(PlatformRegistration registration) PlatformClient
+  }
+  class PlatformClient {
+    <<interface>>
+    +requiredPermissions() List~String~
+    +authorizationUrl(String state, String redirectUri) String
+    +exchangeCode(String code, String redirectUri) TokenSet
+    +accounts(TokenSet tokens) List~PlatformAccount~
+  }
+  class YouTubeClient {
+    -Map appConfig
+    -RestClient http
+  }
+  class LinkedInClient {
+    -Map appConfig
+    -RestClient http
+  }
+  class InstagramClient {
+    -Map appConfig
+    -RestClient http
+  }
+  class TokenSet {
+    String accessToken
+    String refreshToken
+    Instant issuedAt
+    Instant expiresAt
+  }
+  class PlatformAccount {
+    String externalId
+    String username
+    String displayName
+    String pictureUrl
+    List~String~ scopes
+  }
+  PlatformClientFactory ..> PlatformClient
+  PlatformClient <|.. YouTubeClient
+  PlatformClient <|.. LinkedInClient
+  PlatformClient <|.. InstagramClient
+  PlatformClient ..> TokenSet
+  PlatformClient ..> PlatformAccount
+```
+
+Each client implements all four `PlatformClient` methods. The factory creates a client on first use, keeps it in `cache` (platform ID to client) and rebuilds it when `updated_at` changes.
+
+### Database layer
+Stores the [account and oauth_state tables](database.md). Tokens are encrypted in `AccountRepository`.
+
+```mermaid
+classDiagram
+  class AccountRepository {
+    -AccountJpaRepository jpa
+    -TokenCipher cipher
+    +save(UUID platformId, PlatformAccount account, TokenSet tokens) Account
+    +findAll(PlatformType platform) List~Account~
+    +findById(UUID id) Optional~Account~
+    +existsByPlatformId(UUID platformId) boolean
+    +deleteById(UUID id) void
+  }
+  class AccountJpaRepository {
+    <<interface>>
+    +findByPlatformIdAndExternalId(UUID platformId, String externalId) Optional~AccountEntity~
+    +existsByPlatformId(UUID platformId) boolean
+  }
+  class AccountEntity {
+    -UUID id
+    -UUID platformId
+    -String externalId
+    -String username
+    -String displayName
+    -String pictureUrl
+    -String accessToken
+    -String refreshToken
+    -String scopes
+    -Instant tokenIssuedAt
+    -Instant expiresAt
+    -Instant createdAt
+    -Instant updatedAt
+  }
+  class Account {
+    UUID id
+    PlatformType platform
+    String externalId
+    String username
+    String displayName
+    String pictureUrl
+    List~String~ scopes
+    Instant tokenIssuedAt
+    Instant expiresAt
+    Instant createdAt
+    Instant updatedAt
+    +status() AccountStatus
+  }
+  class OAuthStateRepository {
+    <<interface>>
+    +deleteByState(String state) long
+  }
+  class OAuthStateEntity {
+    -String state
+    -UUID platformId
+    -Instant expiresAt
+  }
+  AccountRepository --> AccountJpaRepository
+  AccountRepository ..> Account
+  AccountJpaRepository --> AccountEntity
+  OAuthStateRepository --> OAuthStateEntity
+```
+
+The page is `static/index.html` in the root module: plain HTML and JavaScript, served by the app.
 
 ### Sign-in, step by step
 ```mermaid
 sequenceDiagram
   participant B as Browser
-  participant A as social-publisher
+  participant F as AuthFilter
+  participant L as LoginController
+  participant S as SignInServiceImpl
+  participant C as PlatformClient
   participant P as Platform
-  B->>A: POST connect (X-API-Key)
-  A->>A: save state
-  A-->>B: authorization_url and cookie
+  participant D as Database
+  B->>F: POST /api/platforms/{platform}/connect
+  F->>F: authenticate, 401 stops here
+  F->>L: startSignIn(platform)
+  L->>S: start(platform)
+  S->>S: registered and enabled
+  S->>D: save state
+  S->>C: authorizationUrl(state, redirectUri)
+  L-->>B: authorization_url and oauth_state cookie
   B->>P: sign in and approve
-  P-->>B: redirect to /callback with code and state
-  B->>A: GET /callback
-  A->>A: state is valid, unused and matches the cookie
-  A->>P: exchange code for token
-  A->>P: who is this account, what was granted
-  A->>A: save account, tokens encrypted
-  A-->>B: redirect to the page
+  P-->>B: redirect to /callback/{platform}
+  B->>L: GET /callback (not filtered)
+  L->>S: complete(platform, code, state, error, cookieState)
+  S->>D: state matches the cookie, delete it
+  S->>C: exchangeCode(code, redirectUri)
+  C->>P: get token
+  S->>C: accounts(tokens)
+  C->>P: who is this, what was granted
+  S->>S: required permissions granted
+  S->>D: save accounts, tokens encrypted
+  L-->>B: 302 to the page with the result
 ```
 
 ### Calls per platform
