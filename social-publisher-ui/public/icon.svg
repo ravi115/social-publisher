@@ -1,4 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="128 112 768 768">
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="112 96 800 800">
+  <!-- navy edge behind the white parts, so the robot also shows on light backgrounds -->
+  <g fill="#1e1b4b" stroke="#1e1b4b" stroke-width="44" stroke-linejoin="round">
+    <path d="M400 440 L270 262 M512 440 L512 190 M624 440 L754 262" fill="none" stroke-width="80" stroke-linecap="round"/>
+    <circle cx="270" cy="262" r="68"/>
+    <circle cx="512" cy="190" r="68"/>
+    <circle cx="754" cy="262" r="68"/>
+    <rect x="160" y="555" width="80" height="170" rx="36"/>
+    <rect x="784" y="555" width="80" height="170" rx="36"/>
+    <rect x="220" y="410" width="584" height="460" rx="130"/>
+  </g>
   <!-- three antennae and their dots -->
   <path d="M400 440 L270 262 M512 440 L512 190 M624 440 L754 262" stroke="#fff" stroke-width="36" stroke-linecap="round"/>
   <g fill="#fff">
