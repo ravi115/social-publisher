@@ -13,5 +13,11 @@ Publish to YouTube, LinkedIn and Instagram through one API, on the user's own ac
 - H2 by default, portable to other relational databases; JPA creates and updates the schema.
 - Logs with stack traces, never secrets.
 
-## Current part
-Platform registration: [database](database.md), [API](api.md).
+## Current parts
+1. Platform registration.
+2. Sign-in and accounts, with a simple page listing the platforms and a Connect button for each.
+
+See [database](database.md) and [API](api.md).
+
+## Permissions
+Ask users only for what publishing needs.

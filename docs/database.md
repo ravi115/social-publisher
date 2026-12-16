@@ -1,5 +1,13 @@
 # Database
 
+**Status: for review, not built.**
+
+```mermaid
+erDiagram
+    platform ||--o{ account : "platform_id"
+    platform ||--o{ oauth_state : "platform_id"
+```
+
 ## platform
 Where a platform is registered. One row per platform.
 
@@ -64,6 +72,52 @@ Where a platform is registered. One row per platform.
 There is no `scope`: the permissions are chosen inside the login configuration. It must hold only `instagram_basic` and `instagram_content_publish`.
 
 **Not in this table:** platform addresses (in the code of that platform), the callback URL (derived, see [docker](docker.md)), the sign-in code (used once, never stored).
+
+## account
+One connected account on a platform.
+
+**What this table is used for**
+- Keeps each account's tokens, so the app can publish for it later.
+- Gives each account our own ID, used in our API.
+- Shows who is connected and whether they need to sign in again.
+
+| Column | Type | Null | From | Notes |
+|---|---|---|---|---|
+| `id` | uuid | no | We generate it | Primary key |
+| `platform_id` | uuid | no | The registration | Foreign key to `platform.id` |
+| `external_id` | varchar(255) | no | The platform | See below |
+| `username` | varchar(255) | yes | The platform | Empty for LinkedIn |
+| `display_name` | varchar(255) | no | The platform | |
+| `picture_url` | varchar(2048) | yes | The platform | Can expire |
+| `access_token` | clob | no | Sign-in | Encrypted |
+| `refresh_token` | clob | yes | Sign-in | Encrypted; YouTube |
+| `scopes` | varchar(1000) | no | The platform | What the user actually granted |
+| `token_issued_at` | timestamp | no | We record it | When the token arrived |
+| `expires_at` | timestamp | yes | `token_issued_at` + `expires_in` | Empty: does not expire |
+| `created_at`, `updated_at` | timestamp | no | We record them | |
+
+Unique: (`platform_id`, `external_id`). Signing in again updates the same row.
+
+**Where `external_id` comes from** (a second call, made with the new token):
+
+| Platform | Call | Field |
+|---|---|---|
+| Instagram | `GET /me/assigned_instagram_accounts` | `data[].id` |
+| YouTube | `GET /youtube/v3/channels?part=snippet&mine=true` | `items[0].id` |
+| LinkedIn | `GET /v2/userinfo` | `sub` |
+
+One Instagram sign-in can cover several accounts: one row each.
+
+## oauth_state
+Protects a sign-in while it is in progress. A row is deleted when used and ignored after 10 minutes.
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| `state` | varchar(64) | no | Primary key; random, sent to the platform and returned to us |
+| `platform_id` | uuid | no | Foreign key to `platform.id` |
+| `expires_at` | timestamp | no | |
+
+A platform registration cannot be deleted while it has accounts.
 
 ## Engine
 H2 by default; PostgreSQL or MySQL through `DB_URL`. Tables are created and updated at startup by JPA/Hibernate; no Flyway. JSON is stored as text so all three behave the same.

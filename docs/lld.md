@@ -11,7 +11,7 @@
 
 Generator settings: `spring`, `interfaceOnly`, `skipDefaultInterface`, `useSpringBoot4`, `useJackson3`, `useTags`, `openApiNullable=false`.
 
-Generated: the interface `PlatformApi` and the models `PlatformRegistrationRequest`, `PlatformUpdateRequest`, `PlatformResponse`, `SupportedPlatform`.
+Generated: the interfaces `PlatformApi`, `LoginApi`, `AccountApi` (one per tag) and the models in the YAML.
 
 ### Classes
 | Module | Class | Does |
@@ -70,5 +70,45 @@ sequenceDiagram
 
 Adding a platform: one new `PlatformType` value and one new `PlatformDefinition`; no table or API change.
 
-### Next part, not coded now
-A `PlatformFactory` creates each platform's client on first use from its `app_config`, keeps it, and rebuilds it when `updated_at` changes. It arrives with sign-in, the first thing that needs a client.
+## Sign-in and accounts
+
+### Classes
+| Module | Class | Does |
+|---|---|---|
+| `rest` | `LoginController implements LoginApi` | Starts sign-in, sets the cookie, handles the callback, redirects |
+| `rest` | `AccountController implements AccountApi` | List, get, disconnect |
+| `api` | `SignInService`, `AccountService` | Service interfaces |
+| `api` | `PlatformClient` | `authorizationUrl`, `exchangeCode`, `accounts` |
+| `impl` | `SignInServiceImpl`, `AccountServiceImpl` | The rules |
+| `impl` | `PlatformClientFactory` | Creates a client on first use from `app_config`, keeps it, rebuilds it when `updated_at` changes |
+| `impl` | `YouTubeClient`, `LinkedInClient`, `InstagramClient` | The calls to each platform |
+| `impl` | `AccountEntity`, `AccountRepository`, `OAuthStateEntity`, `OAuthStateRepository` | Database layer; tokens encrypted here |
+| root | `static/index.html` | The page: plain HTML and JavaScript, served by the app |
+
+### Sign-in, step by step
+```mermaid
+sequenceDiagram
+  participant B as Browser
+  participant A as social-publisher
+  participant P as Platform
+  B->>A: POST connect (X-API-Key)
+  A->>A: save state
+  A-->>B: authorization_url and cookie
+  B->>P: sign in and approve
+  P-->>B: redirect to /callback with code and state
+  B->>A: GET /callback
+  A->>A: state is valid, unused and matches the cookie
+  A->>P: exchange code for token
+  A->>P: who is this account, what was granted
+  A->>A: save account, tokens encrypted
+  A-->>B: redirect to the page
+```
+
+### Calls per platform
+| Platform | Token | Account and permissions | Permissions required |
+|---|---|---|---|
+| Instagram | `oauth/access_token` | `debug_token`, `me/assigned_instagram_accounts` | `instagram_basic`, `instagram_content_publish` |
+| YouTube | `token` | `channels?mine=true`; `scope` in the token response | `youtube.force-ssl` |
+| LinkedIn | `accessToken` | `v2/userinfo`; `scope` in the token response | `openid`, `profile`, `w_member_social` |
+
+Payloads: [knowledgebase](../knowledgebase/curl/). Renewing tokens is part of publishing, which uses them.

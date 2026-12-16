@@ -1,6 +1,6 @@
 # Instagram API calls (your own professional account)
 
-Image, reel, carousel and story posts; get a post. From the official docs, checked 2026-12-15. Only S3 has been run so far.
+Image, reel, carousel and story posts; get a post. From the official docs, checked 2026-12-15. Only S2b and S3 have been run so far.
 
 This uses **Instagram API with Unified Login** (Meta App ID and secret, host `graph.facebook.com`).
 
@@ -37,6 +37,15 @@ GET https://graph.facebook.com/v27.0/oauth/access_token
 { "access_token": "<token>" }
 ```
 How long it lasts is set by the login configuration (the test token made in the dashboard does not expire).
+
+### S2b. What was granted
+```http
+GET https://graph.facebook.com/v27.0/debug_token?input_token=<access_token>&access_token=<app_id>|<app_secret>
+```
+**Response** `200`
+```json
+{ "data": { "is_valid": true, "scopes": ["instagram_basic", "instagram_content_publish"], "issued_at": 1797406772, "expires_at": 0 } }
+```
 
 ### S3. Which Instagram accounts
 ```http

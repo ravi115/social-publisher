@@ -1,4 +1,4 @@
-# Platform registration API
+# API
 
 **Status: for review, not built.** Base URL: `https://<your domain>/social-publisher`. Every call needs `X-API-Key`. The same contract is in `rest-base/src/main/resources/social-publisher.yaml` (Swagger).
 
@@ -16,7 +16,9 @@ This is the only way to set client IDs and secrets. Responses never contain `cli
 
 **Platform names are case sensitive:** `YOUTUBE`, `LINKEDIN`, `INSTAGRAM`. `youtube` or `YouTube` is rejected with `400`.
 
-## Register
+## Platform registration
+
+### Register
 ```http
 POST /api/platforms
 X-API-Key: <key>
@@ -53,14 +55,14 @@ Content-Type: application/json
 ```
 `callback_url` is what you register in the platform's developer portal.
 
-## List
+### List
 ```http
 GET /api/platforms
 X-API-Key: <key>
 ```
 **Response** `200`: an array of the object above.
 
-## List supported platforms
+### List supported platforms
 ```http
 GET /api/platforms/supported
 X-API-Key: <key>
@@ -81,21 +83,21 @@ X-API-Key: <key>
 ```
 `post_types`, `can_get` and `can_delete` describe each platform; posting itself is a later part.
 
-## Get by name
+### Get by name
 ```http
 GET /api/platforms/name/LINKEDIN
 X-API-Key: <key>
 ```
 **Response** `200`: the same object as Register returns. `404` if that platform is not registered.
 
-## Get by ID
+### Get by ID
 ```http
 GET /api/platforms/{id}
 X-API-Key: <key>
 ```
 **Response** `200`: the object above.
 
-## Update
+### Update
 ```http
 PUT /api/platforms/{id}
 X-API-Key: <key>
@@ -107,17 +109,98 @@ Content-Type: application/json
 ```
 **Response** `200`: the updated object.
 
-## Delete
+### Delete
 ```http
 DELETE /api/platforms/{id}
 X-API-Key: <key>
 ```
 **Response** `204`
 
-## Errors
+### Errors
 | Status | When |
 |---|---|
 | `400` | Unknown platform name (including wrong case), or a required `app_config` key is missing |
 | `401` | Missing or wrong `X-API-Key` |
 | `404` | No registration with that ID or name |
-| `409` | That platform is already registered |
+| `409` | That platform is already registered; or deleting one that has accounts |
+
+## Sign-in and accounts
+
+| Method | Path | API key | Does |
+|---|---|---|---|
+| POST | `/api/platforms/name/{platform}/connect` | yes | Start a sign-in |
+| GET | `/callback/{platform}` | no | The platform returns the user here |
+| GET | `/api/accounts` | yes | List connected accounts |
+| GET | `/api/accounts/{id}` | yes | Get one account |
+| DELETE | `/api/accounts/{id}` | yes | Disconnect |
+
+### Start a sign-in
+```http
+POST /api/platforms/name/INSTAGRAM/connect
+X-API-Key: <key>
+```
+**Response** `200`
+```http
+Set-Cookie: oauth_state=<state>; HttpOnly; Secure; SameSite=Lax
+```
+```json
+{ "authorization_url": "https://www.facebook.com/dialog/oauth?client_id=...&config_id=...&state=..." }
+```
+The page then sends the browser to `authorization_url`. `404` if the platform is not registered.
+
+### Callback
+```http
+GET /callback/instagram?code=<code>&state=<state>
+```
+**Response** `302` back to the page:
+
+| Result | Location |
+|---|---|
+| Connected | `/social-publisher/?connected=INSTAGRAM` |
+| User cancelled | `/social-publisher/?error=cancelled` |
+| Unknown, expired or reused `state`, or cookie does not match | `/social-publisher/?error=expired` |
+| A needed permission was not granted | `/social-publisher/?error=permissions` |
+| The platform rejected the sign-in | `/social-publisher/?error=platform` |
+
+### List accounts
+```http
+GET /api/accounts?platform=INSTAGRAM
+X-API-Key: <key>
+```
+`platform` is optional. **Response** `200`
+```json
+[
+  {
+    "id": "9b1c2d3e-4f50-4a61-8b72-93a4b5c6d7e8",
+    "platform": "INSTAGRAM",
+    "external_id": "17841400000000000",
+    "username": "example.account",
+    "display_name": "Example",
+    "picture_url": "https://...",
+    "scopes": ["instagram_basic", "instagram_content_publish"],
+    "token_issued_at": "2026-12-15T18:00:00Z",
+    "expires_at": null,
+    "status": "CONNECTED",
+    "created_at": "2026-12-15T18:00:00Z",
+    "updated_at": "2026-12-15T18:00:00Z"
+  }
+]
+```
+`status`: `CONNECTED`, or `EXPIRED` when the token has expired and there is no refresh token. Tokens are never returned.
+
+### Get one account
+```http
+GET /api/accounts/{id}
+X-API-Key: <key>
+```
+**Response** `200`: one object as above. `404` if unknown.
+
+### Disconnect
+```http
+DELETE /api/accounts/{id}
+X-API-Key: <key>
+```
+**Response** `204`. Deletes our stored tokens and details. To withdraw access at the platform too, the user removes the app in that platform's settings.
+
+## The page
+`https://<your domain>/social-publisher/` asks for the API key, lists the supported platforms with a **Connect** button for each registered one, and lists connected accounts with **Disconnect**.

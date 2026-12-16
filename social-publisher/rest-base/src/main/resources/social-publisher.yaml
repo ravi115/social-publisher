@@ -10,7 +10,82 @@ security:
 tags:
 - name: Platform
   description: Register the platforms this installation can use. Names are case sensitive.
+- name: Account
+  description: Connected accounts
+- name: Login
+  description: Sign-in with a platform
 paths:
+  /api/platforms/name/{platform}/connect:
+    post:
+      tags: [Login]
+      operationId: startSignIn
+      summary: Start a sign-in
+      parameters:
+      - { name: platform, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Where to send the browser; also sets the oauth_state cookie
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SignInStart' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /callback/{platform}:
+    get:
+      tags: [Login]
+      operationId: completeSignIn
+      summary: The platform returns the user here
+      security: []
+      parameters:
+      - { name: platform, in: path, required: true, description: Lower case, schema: { type: string } }
+      - { name: code, in: query, schema: { type: string } }
+      - { name: state, in: query, schema: { type: string } }
+      - { name: error, in: query, schema: { type: string } }
+      - { name: oauth_state, in: cookie, schema: { type: string } }
+      responses:
+        '302':
+          description: Back to the page, with the result
+  /api/accounts:
+    get:
+      tags: [Account]
+      operationId: listAccounts
+      summary: List connected accounts
+      parameters:
+      - { name: platform, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: Accounts
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/AccountResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/accounts/{id}:
+    parameters:
+    - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [Account]
+      operationId: getAccount
+      summary: Get one account
+      responses:
+        '200':
+          description: The account
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AccountResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Account]
+      operationId: disconnectAccount
+      summary: Disconnect an account
+      responses:
+        '204': { description: Disconnected }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /api/platforms:
     get:
       tags: [Platform]
@@ -121,6 +196,7 @@ paths:
         '204': { description: Deleted }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
 components:
   securitySchemes:
     apiKey:
@@ -169,6 +245,27 @@ components:
         post_types: { type: array, items: { type: string } }
         can_get: { type: boolean }
         can_delete: { type: boolean }
+    SignInStart:
+      type: object
+      required: [authorization_url]
+      properties:
+        authorization_url: { type: string }
+    AccountResponse:
+      type: object
+      required: [id, platform, external_id, display_name, scopes, token_issued_at, status, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        platform: { type: string }
+        external_id: { type: string }
+        username: { type: string, nullable: true }
+        display_name: { type: string }
+        picture_url: { type: string, nullable: true }
+        scopes: { type: array, items: { type: string } }
+        token_issued_at: { type: string, format: date-time }
+        expires_at: { type: string, format: date-time, nullable: true }
+        status: { type: string, enum: [CONNECTED, EXPIRED] }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
     Problem:
       type: object
       properties:
@@ -185,5 +282,5 @@ components:
       description: No such registration
       content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
     Conflict:
-      description: That platform is already registered
+      description: Already registered, or it still has accounts
       content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }

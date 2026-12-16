@@ -6,14 +6,14 @@ social-publisher is one API for publishing to YouTube, LinkedIn and Instagram, u
 | Part | Does | State |
 |---|---|---|
 | Platform registration | Stores each platform's developer app details, encrypted | For review |
-| Sign-in | Connects an account and keeps its tokens | Not designed |
+| Sign-in and accounts | Connects accounts and keeps their tokens, with a simple page | For review |
 | Publishing | Creates, gets and deletes posts | Not designed |
 
 ```mermaid
 flowchart LR
-  U[Operator] -->|REST, X-API-Key| S[social-publisher]
+  U[Operator] -->|Page or REST, X-API-Key| S[social-publisher]
   S --> D[(Database)]
-  S -.->|later parts| P[YouTube, LinkedIn, Instagram]
+  S -->|sign-in, later publishing| P[YouTube, LinkedIn, Instagram]
 ```
 
 ## How it is put together

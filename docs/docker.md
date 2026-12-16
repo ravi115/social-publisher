@@ -16,7 +16,7 @@ Swagger UI: `http://localhost:8080/social-publisher/swagger-ui.html`. Health: `/
 | `DB_URL`, `DB_USER`, `DB_PASSWORD` | no | External database; default is H2 in `/data` |
 
 ## Callback URL
-From platform registration on, the app needs one more variable at startup:
+The app needs one more variable at startup. Sign-in works only when the page is opened at this HTTPS address.
 
 | Variable | Value |
 |---|---|
