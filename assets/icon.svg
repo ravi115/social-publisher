@@ -6,12 +6,22 @@
     </linearGradient>
   </defs>
   <rect width="1024" height="1024" fill="url(#bg)"/>
-  <path d="M512 725 L245 375 M512 725 L512 260 M512 725 L779 375" stroke="#fff" stroke-width="48" stroke-linecap="round"/>
+  <!-- three antennae and their dots -->
+  <path d="M400 440 L270 262 M512 440 L512 190 M624 440 L754 262" stroke="#fff" stroke-width="36" stroke-linecap="round"/>
   <g fill="#fff">
-    <circle cx="245" cy="375" r="82"/>
-    <circle cx="512" cy="260" r="82"/>
-    <circle cx="779" cy="375" r="82"/>
-    <circle cx="512" cy="725" r="128"/>
+    <circle cx="270" cy="262" r="68"/>
+    <circle cx="512" cy="190" r="68"/>
+    <circle cx="754" cy="262" r="68"/>
   </g>
-  <path d="M512 648 L580 722 L538 722 L538 795 L486 795 L486 722 L444 722 Z" fill="#2166aa"/>
+  <!-- ears and head -->
+  <rect x="160" y="555" width="80" height="170" rx="36" fill="#fff"/>
+  <rect x="784" y="555" width="80" height="170" rx="36" fill="#fff"/>
+  <rect x="220" y="410" width="584" height="460" rx="130" fill="#fff"/>
+  <!-- face -->
+  <rect x="284" y="490" width="456" height="300" rx="90" fill="#1e1b4b"/>
+  <circle cx="406" cy="605" r="58" fill="#5eead4"/>
+  <circle cx="618" cy="605" r="58" fill="#5eead4"/>
+  <circle cx="426" cy="586" r="18" fill="#fff"/>
+  <circle cx="638" cy="586" r="18" fill="#fff"/>
+  <path d="M434 712 Q512 764 590 712" stroke="#5eead4" stroke-width="26" stroke-linecap="round" fill="none"/>
 </svg>
