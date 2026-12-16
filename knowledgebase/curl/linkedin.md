@@ -57,6 +57,11 @@ Text post: 10. Image post: 4, 5, 10. Video post: 6 to 10.
 
 ### Our callback URL
 
+> [!IMPORTANT]
+> The callback must be on the server where the app runs: `https://<your domain>/social-publisher/callback/linkedin`. `your-domain.example` is a placeholder; we have not chosen a domain yet.
+>
+> It is **not** `ravi115.github.io/social-publisher` (removed 2026-12-14). GitHub Pages serves only static files, so it cannot run the app, receive the code or hold the client secret. Those pages only forwarded the browser to `localhost`.
+
 | Item | Value |
 |---|---|
 | Pattern | `<OAUTH_REDIRECT_BASE>/callback/linkedin` |
