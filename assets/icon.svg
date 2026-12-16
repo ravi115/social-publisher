@@ -24,4 +24,8 @@
   <circle cx="426" cy="586" r="18" fill="#fff"/>
   <circle cx="638" cy="586" r="18" fill="#fff"/>
   <path d="M434 712 Q512 764 590 712" stroke="#5eead4" stroke-width="26" stroke-linecap="round" fill="none"/>
+  <!-- upload symbol: arrow rising from a tray -->
+  <circle cx="756" cy="796" r="134" fill="#f59e0b" stroke="#fff" stroke-width="20"/>
+  <path d="M756 708 L826 784 L780 784 L780 836 L732 836 L732 784 L686 784 Z" fill="#fff"/>
+  <path d="M684 838 L684 874 L828 874 L828 838" fill="none" stroke="#fff" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>
