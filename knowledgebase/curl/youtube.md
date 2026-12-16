@@ -26,7 +26,7 @@ GET https://accounts.google.com/o/oauth2/v2/auth
 ```
 **Response:** browser returns to `<callback URL>?code=<code>&state=<state>`
 
-`youtube.force-ssl` is needed because delete is supported. The current code asks for narrower permissions that cannot delete.
+`youtube.force-ssl` is needed because delete is supported.
 
 ### S2. Get the tokens
 ```http

@@ -1,7 +1,11 @@
 # Security
-- Tokens are encrypted with AES-256-GCM; the key is not stored in the database.
-- `/api/**` needs an API key. Bind the port to `127.0.0.1` unless it sits behind HTTPS.
-- Login `state` is random, single use and expires in 10 minutes.
-- Publishing is never retried automatically.
-- A `mediaUrl` must be public HTTPS; redirects and internal network addresses are refused. The address is checked before the request, so a hostile DNS server could still change it in between.
-- Login codes go straight from the platform to the app, over HTTPS.
+
+## Encryption
+- `platform.app_config` is encrypted before it is saved, using `TokenCipher`.
+- AES-256-GCM, which also detects an altered value. Each save uses a new random 12-byte IV; the column holds `base64(IV + encrypted data)`.
+- The key is `APP_ENCRYPTION_KEY`: 32 bytes, base64 encoded (`openssl rand -base64 32`). It is never stored in the database, and the app does not start without it.
+- If the key is lost or changed, saved values cannot be read; register the platforms again.
+- Key rotation is not designed yet.
+
+## API access
+Every `/api/**` call needs `X-API-Key`, matching `APP_API_KEY`.

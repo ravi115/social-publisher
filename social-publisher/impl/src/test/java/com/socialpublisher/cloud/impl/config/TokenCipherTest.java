@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 
 class TokenCipherTest {
     private final TokenCipher cipher = new TokenCipher(new AppProperties("k",
-            Base64.getEncoder().encodeToString(new byte[32]), "http://localhost", "/tmp", null, null, null, null));
+            Base64.getEncoder().encodeToString(new byte[32])));
 
     @Test
     void roundTripsAndUsesAFreshIv() {

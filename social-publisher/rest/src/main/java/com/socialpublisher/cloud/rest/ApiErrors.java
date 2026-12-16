@@ -10,7 +10,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
-import org.springframework.web.client.RestClientException;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
@@ -34,12 +33,6 @@ public class ApiErrors extends ResponseEntityExceptionHandler {
     ProblemDetail conflict(IllegalStateException e) {
         log.warn("Request failed: conflict", e);
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
-    }
-
-    @ExceptionHandler(RestClientException.class)
-    ProblemDetail upstream(RestClientException e) {
-        log.error("Request failed: upstream", e);
-        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_GATEWAY, "The platform rejected the request or was unreachable");
     }
 
     @ExceptionHandler(Exception.class)

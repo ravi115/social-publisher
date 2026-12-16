@@ -1,3 +1,1 @@
-dependencies {
-    api libs.springCore
-}
+// Shared types and interfaces.

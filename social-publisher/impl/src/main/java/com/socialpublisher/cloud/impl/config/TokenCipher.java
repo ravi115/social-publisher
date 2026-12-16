@@ -10,7 +10,7 @@ import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 import org.springframework.stereotype.Component;
 
-/** AES-256-GCM encryption for tokens at rest. Output is base64(iv + ciphertext). */
+/** AES-256-GCM encryption for secrets at rest. Output is base64(iv + ciphertext). */
 @Component
 public class TokenCipher {
     private static final int IV_BYTES = 12;

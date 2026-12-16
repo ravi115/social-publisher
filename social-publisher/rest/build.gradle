@@ -2,6 +2,5 @@ dependencies {
     api project(':api')
     implementation project(':rest-base')
     implementation libs.webmvc
-    implementation libs.validation
     implementation libs.swaggerUi
 }
