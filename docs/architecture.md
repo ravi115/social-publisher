@@ -46,6 +46,8 @@ OAUTH_REDIRECT_BASE + /callback/{platform}
 
 `OAUTH_REDIRECT_BASE` is required and must be the app's public HTTPS address, for example `https://publisher.example.com/social-publisher`. The app does not start without it. HTTPS is terminated in front of the container by a reverse proxy or load balancer, so the installer needs a domain name and a certificate.
 
+The callback is not on GitHub Pages (`ravi115.github.io/social-publisher`, removed 2026-12-14). Pages serves static files only, so it cannot run the app or exchange the login code; its pages only forwarded the browser to `localhost`, which broke the one-HTTPS-address rule.
+
 ## Publishing
 One input for every platform: a `file` or a public HTTPS `mediaUrl` (or text only where the platform allows it). Platforms that fetch media themselves receive the caller's URL, or a staged R2/S3 copy of an uploaded file. Each adapter declares that need and its token refresh window; services have no per-platform branches.
 
