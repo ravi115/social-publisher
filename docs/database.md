@@ -39,11 +39,22 @@ One registered developer app per platform.
 { "clientId": "...", "clientSecret": "...", "scopes": ["https://www.googleapis.com/auth/youtube.force-ssl"] }
 ```
 ```json
-{ "clientId": "...", "clientSecret": "...", "apiVersion": "202611", "scopes": ["openid", "profile", "w_member_social"] }
+{ "clientId": "...", "clientSecret": "...", "apiVersion": "202611", "restliProtocolVersion": "2.0.0", "scopes": ["openid", "profile", "w_member_social"] }
 ```
 ```json
 { "clientId": "...", "clientSecret": "...", "apiVersion": "v27.0", "scopes": ["instagram_business_basic", "instagram_business_content_publish"] }
 ```
+For LinkedIn, `apiVersion` is sent as the `Linkedin-Version` header and `restliProtocolVersion` as `X-Restli-Protocol-Version`.
+
+What it takes to get an access token, and where each value lives:
+
+| Value | Belongs to | Where |
+|---|---|---|
+| Client ID, client secret | The developer app | `platform.app_config` |
+| Code | One user's sign-in | Arrives at the callback, exchanged at once, **not stored** |
+| Callback URL | The installation | `OAUTH_REDIRECT_BASE` + `/callback/{platform}` |
+| Access and refresh tokens | One connected account | `account` table, encrypted |
+
 A new setting is a new JSON field, not a new column. It is stored as text, not a database JSON type, so H2, PostgreSQL and MySQL behave the same.
 
 ### account (changed)
