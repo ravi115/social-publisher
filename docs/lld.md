@@ -2,6 +2,21 @@
 
 **Status: for review, not built.**
 
+## API key filter
+`ApiKeyFilter` (`rest`) is a servlet filter that checks `X-API-Key` on every `/api/**` request. A missing or wrong key is answered by the filter itself with `401`, so no controller runs.
+
+```mermaid
+flowchart LR
+  R[Request to /api/...] --> F{ApiKeyFilter:<br>key matches APP_API_KEY?}
+  F -->|no| U[401, stops here]
+  F -->|yes| C[Controller]
+```
+
+- The `401` body has the same format as other errors (`application/problem+json`): `{ "title": "Unauthorized", "status": 401, "detail": "Missing or wrong X-API-Key" }`.
+- Keys are compared in constant time. The method and path of a rejected request are logged; the key is not.
+- No key needed: `/callback/*`, the page, Swagger UI, the spec and the health check.
+- The app will not start without `APP_API_KEY`.
+
 ## Platform registration
 
 ### From the spec to the code
@@ -27,6 +42,18 @@ Generated: the interfaces `PlatformApi`, `LoginApi`, `AccountApi` (one per tag) 
 | `impl` | `TokenCipher` | Encrypts `app_config` on save, decrypts on read |
 
 `PlatformRepository` is the only class that sees the encrypted text.
+
+### Definition and `app_config`
+A definition is code: it says what a platform needs and offers. `app_config` is data: your values for it, stored in the database.
+
+| | Definition | `app_config` |
+|---|---|---|
+| Example for LinkedIn | keys `client_id`, `client_secret`, `scope`, `Linkedin-Version`, `X-Restli-Protocol-Version`; its post types and operations | `"client_id": "86ab..."`, `"Linkedin-Version": "202611"`, ... |
+| Written by | The developer | The operator, when registering |
+| Stored in | The code | `platform.app_config`, encrypted |
+| Changes by | A new release | `PUT /api/platforms/{id}` |
+
+Registration checks `app_config` against the definition's keys. The definition makes no calls to the platform; that is the job of the client (`LinkedInClient` and the others, below).
 
 ```mermaid
 classDiagram

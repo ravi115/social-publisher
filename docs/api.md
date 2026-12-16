@@ -163,6 +163,11 @@ X-API-Key: <key>
 | `500` | Any unexpected error, on every endpoint |
 | `503` | The platform is disabled; `detail` is its message |
 
+**`401`** is returned by a filter before the request reaches any controller:
+```json
+{ "title": "Unauthorized", "status": 401, "detail": "Missing or wrong X-API-Key" }
+```
+
 **Every `500` has the same body.** The cause and stack trace go to the log only.
 ```json
 { "title": "Internal Server Error", "status": 500,

@@ -339,7 +339,8 @@ components:
       description: Unknown platform name or missing app_config key
       content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
     Unauthorized:
-      description: Missing or wrong X-API-Key
+      description: Missing or wrong X-API-Key; rejected by a filter before any controller
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
     NotFound:
       description: No such registration
       content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
