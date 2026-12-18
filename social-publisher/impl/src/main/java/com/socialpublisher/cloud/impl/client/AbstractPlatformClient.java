@@ -14,10 +14,14 @@ import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.util.UriComponentsBuilder;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 /** What the three clients share. */
 abstract class AbstractPlatformClient implements PlatformClient {
+    private static final JsonMapper JSON = JsonMapper.builder().build();
+
     protected final Map<String, String> appConfig;
     protected final PlatformUrls urls;
     protected final RestClient http;
@@ -41,7 +45,7 @@ abstract class AbstractPlatformClient implements PlatformClient {
             if (bearer != null) {
                 request.header("Authorization", "Bearer " + bearer);
             }
-            return request.retrieve().body(JsonNode.class);
+            return request.retrieve().body(String.class);
         });
     }
 
@@ -49,17 +53,18 @@ abstract class AbstractPlatformClient implements PlatformClient {
         var form = new LinkedMultiValueMap<String, String>();
         fields.forEach(form::add);
         return call(() -> http.post().uri(uri).contentType(MediaType.APPLICATION_FORM_URLENCODED).body(form)
-                .retrieve().body(JsonNode.class));
+                .retrieve().body(String.class));
     }
 
-    private JsonNode call(Supplier<JsonNode> request) {
+    /** Platforms label JSON as text/javascript or text/plain, so the body is read as text and parsed here. */
+    private JsonNode call(Supplier<String> request) {
         try {
-            JsonNode body = request.get();
-            if (body == null) {
+            String body = request.get();
+            if (body == null || body.isBlank()) {
                 throw new PlatformCallException("The platform sent an empty answer", null);
             }
-            return body;
-        } catch (RestClientException e) {
+            return JSON.readTree(body);
+        } catch (RestClientException | JacksonException e) {
             throw new PlatformCallException("The platform call failed", e);
         }
     }

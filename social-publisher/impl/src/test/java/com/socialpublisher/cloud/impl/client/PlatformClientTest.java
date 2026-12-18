@@ -71,7 +71,10 @@ class PlatformClientTest {
 
     @Test
     void instagramAccountsAcrossPagesSkippingPagesWithoutOne() {
-        server.expect(requestTo("https://api.test/v27.0/debug_token?input_token=t&access_token=my%20id%7Cs"))
+        server.expect(request -> {
+                    assertThat(request.getURI().getPath()).isEqualTo("/v27.0/debug_token");
+                    assertThat(request.getURI().getRawQuery()).contains("input_token=t", "access_token=my%20id%7Cs");
+                })
                 .andRespond(withSuccess("{\"data\":{\"scopes\":[\"instagram_basic\",\"pages_show_list\"]}}", MediaType.APPLICATION_JSON));
         server.expect(request -> assertThat(request.getURI().getRawQuery()).doesNotContain("after="))
                 .andExpect(request -> assertThat(request.getURI().getPath()).isEqualTo("/v27.0/me/accounts"))
@@ -88,6 +91,21 @@ class PlatformClientTest {
         assertThat(accounts.get(1).displayName()).isEqualTo("Two");
         assertThat(accounts.get(0).scopes()).containsExactly("instagram_basic", "pages_show_list");
         server.verify();
+    }
+
+    @Test
+    void jsonSentWithAnotherContentTypeIsStillRead() {
+        server.expect(request -> {
+                    assertThat(request.getURI().getPath()).isEqualTo("/v27.0/debug_token");
+                    assertThat(request.getURI().getRawQuery()).contains("input_token=t", "access_token=my%20id%7Cs");
+                })
+                .andRespond(withSuccess("{\"data\":{\"scopes\":[\"instagram_basic\"]}}", MediaType.parseMediaType("text/javascript;charset=UTF-8")));
+        server.expect(request -> assertThat(request.getURI().getPath()).isEqualTo("/v27.0/me/accounts"))
+                .andRespond(withSuccess("{\"data\":[{\"instagram_business_account\":{\"id\":\"i1\"}}]}", MediaType.TEXT_PLAIN));
+
+        assertThat(new InstagramClient(config, urls, builder.build())
+                .accounts(new TokenSet("t", null, java.time.Instant.now(), null, java.util.List.of())))
+                .extracting("externalId").containsExactly("i1");
     }
 
     @Test
