@@ -45,7 +45,7 @@ sequenceDiagram
 ## Meta console (settings only)
 1. In Facebook Login for Business, create a configuration with **User access token**.
 2. Give it only: `instagram_basic`, `instagram_content_publish`, `pages_show_list`, `pages_read_engagement`.
-3. Keep the redirect URI `https://localhost/social-publisher/callback/instagram`.
+3. Add `https://localhost/social-publisher/callback/instagram` to **Valid OAuth Redirect URIs** (Facebook Login for Business > Settings). Only the `foremo.duckdns.org` address is listed today.
 4. Put the new configuration's ID in `config_id` (Admin screen).
 
 ## Code changes
@@ -73,7 +73,7 @@ Only the Instagram client. The API, database tables, `app_config` keys and UI st
 - API (mock): connect two accounts; missing permission; no Instagram account.
 
 ## Open points, checked only by trying
-- Whether the existing Meta app offers the **User access token** configuration.
+- ~~Whether the existing Meta app offers the **User access token** configuration.~~ Checked: it does (Create configuration > Access token).
 - Whether a Page managed through a business portfolio also needs `ads_read` or `business_management`.
 
 ## Not in this change
