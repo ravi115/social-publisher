@@ -1,13 +1,13 @@
 # Instagram API calls (your own professional account)
 
-Image, reel, carousel and story posts; get a post. From the official docs, checked 2026-12-15. Only S2b and S3 have been run so far.
+Image, reel, carousel and story posts; get a post. From the official docs, checked 2026-12-15. The sign-in calls (S1 to S3) have not yet been run with the user-token login.
 
-This uses **Instagram API with Unified Login** (Meta App ID and secret, host `graph.facebook.com`).
+This uses **Facebook Login for Business** with a **user access token** (Meta App ID and secret, host `graph.facebook.com`). The Instagram account must be a Business or Creator account linked to a Facebook Page.
 
 ## Setup
 - Developer portal: https://developers.facebook.com/apps/
-- Create an app, connect a business portfolio, set up Instagram with unified login, and add your professional Instagram account as a tester.
-- Create a **login configuration** with only `instagram_basic` and `instagram_content_publish`. Keep its ID (`config_id`).
+- Create an app and add your Instagram account's owner as a tester (role on the app).
+- Create a **login configuration** with access token type **User access token** and only `instagram_basic`, `instagram_content_publish`, `pages_show_list`, `pages_read_engagement`. Keep its ID (`config_id`).
 - Register the callback URL `https://<your domain>/social-publisher/callback/instagram`.
 - Keep the **Meta App ID** and **App Secret** (App settings > Basic).
 - Docs: [authentication](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login/authentication), [publishing](https://developers.facebook.com/documentation/instagram-platform/content-publishing)
@@ -36,7 +36,18 @@ GET https://graph.facebook.com/v27.0/oauth/access_token
 ```json
 { "access_token": "<token>" }
 ```
-How long it lasts is set by the login configuration (the test token made in the dashboard does not expire).
+This is a short-lived token (about an hour).
+
+### S2a. Long-lived token
+```http
+POST https://graph.facebook.com/v27.0/oauth/access_token
+     grant_type=fb_exchange_token&client_id=<app_id>&client_secret=<app_secret>&fb_exchange_token=<short token>
+```
+**Response** `200`
+```json
+{ "access_token": "<token>", "token_type": "bearer", "expires_in": 5184000 }
+```
+About 60 days. We keep this one.
 
 ### S2b. What was granted
 ```http
@@ -44,18 +55,20 @@ GET https://graph.facebook.com/v27.0/debug_token?input_token=<access_token>&acce
 ```
 **Response** `200`
 ```json
-{ "data": { "is_valid": true, "scopes": ["instagram_basic", "instagram_content_publish"], "issued_at": 1797406772, "expires_at": 0 } }
+{ "data": { "is_valid": true, "scopes": ["instagram_basic", "instagram_content_publish", "pages_show_list", "pages_read_engagement"], "issued_at": 1797406772, "expires_at": 0 } }
 ```
 
 ### S3. Which Instagram accounts
 ```http
-GET https://graph.facebook.com/v27.0/me/assigned_instagram_accounts?fields=id,username
+GET https://graph.facebook.com/v27.0/me/accounts?fields=instagram_business_account{id,username,name,profile_picture_url}&limit=100
 Authorization: Bearer <access_token>
 ```
-**Response** `200` (tried 2026-12-15, works)
+**Response** `200` (one entry per Page; a Page without Instagram has no `instagram_business_account`)
 ```json
-{ "data": [ { "id": "<ig_user_id>", "username": "<name>" } ] }
+{ "data": [ { "id": "<page_id>", "instagram_business_account": { "id": "<ig_user_id>", "username": "<name>" } } ],
+  "paging": { "cursors": { "after": "<cursor>" }, "next": "<url>" } }
 ```
+While `paging.next` is present, repeat with `&after=<cursor>`.
 
 ---
 
@@ -182,7 +195,7 @@ Authorization: Bearer <access_token>
 
 ```text
 CONNECT ACCOUNT
-  S1 dialog/oauth -> S2 access_token -> S3 assigned_instagram_accounts
+  S1 dialog/oauth -> S2 access_token -> S2a long-lived token -> S3 me/accounts
 
 A) IMAGE
   P1 container(image_url) -> P2 wait -> P3 publish

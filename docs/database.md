@@ -59,19 +59,19 @@ Where a platform is registered. One row per platform.
   "Linkedin-Version": "202611", "X-Restli-Protocol-Version": "2.0.0" }
 ```
 
-### Instagram (unified login)
+### Instagram (Facebook Login for Business, user access token)
 | Key | Where you get it | Used as |
 |---|---|---|
 | `client_id` | Meta App ID (App settings > Basic) | Sign-in and token requests |
 | `client_secret` | Meta App Secret (same page) | Token requests |
-| `config_id` | The login configuration's ID (Facebook Login for Business > Configurations) | Sign-in request |
+| `config_id` | The ID of a login configuration of type **User access token** (Facebook Login for Business > Configurations) | Sign-in request |
 | `api_version` | We choose it | Version part of the URL |
 
 ```json
 { "client_id": "...", "client_secret": "...", "config_id": "...", "api_version": "v27.0" }
 ```
 
-There is no `scope`: the permissions are chosen inside the login configuration. It must hold only `instagram_basic` and `instagram_content_publish`.
+There is no `scope`: the permissions are chosen inside the login configuration. It must hold only `instagram_basic`, `instagram_content_publish`, `pages_show_list` and `pages_read_engagement`. The token lasts about 60 days (`expires_at`).
 
 **Not in this table:** platform addresses (in the code of that platform), the callback URL (derived, see [docker](docker.md)), the sign-in code (used once, never stored).
 
@@ -104,11 +104,11 @@ Unique: (`platform_id`, `external_id`). Signing in again updates the same row.
 
 | Platform | Call | Field |
 |---|---|---|
-| Instagram | `GET /me/assigned_instagram_accounts` | `data[].id` |
+| Instagram | `GET /me/accounts?fields=instagram_business_account{...}` | `data[].instagram_business_account.id` |
 | YouTube | `GET /youtube/v3/channels?part=snippet&mine=true` | `items[0].id` |
 | LinkedIn | `GET /v2/userinfo` | `sub` |
 
-One Instagram sign-in can cover several accounts: one row each.
+One Instagram sign-in can cover several accounts: one row each. A Page with no Instagram account is skipped.
 
 ## oauth_state
 Remembers which sign-ins this app started.

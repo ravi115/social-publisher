@@ -1,6 +1,6 @@
 # Instagram sign-in: proposed change
 
-Status: **for review**. Nothing here is built.
+Status: **approved and built**.
 
 ## Goal
 A person clicks **Connect**, signs in with Facebook, picks their Page and Instagram account, and is done. No business portfolio or ad account questions.
@@ -42,7 +42,7 @@ sequenceDiagram
   A->>U: Back to the page: connected
 ```
 
-## Meta console (settings only)
+## Meta console (settings only, done)
 1. In Facebook Login for Business, create a configuration with **User access token**.
 2. Give it only: `instagram_basic`, `instagram_content_publish`, `pages_show_list`, `pages_read_engagement`.
 3. Add `https://localhost/social-publisher/callback/instagram` to **Valid OAuth Redirect URIs** (Facebook Login for Business > Settings). Only the `foremo.duckdns.org` address is listed today.

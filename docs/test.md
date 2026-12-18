@@ -58,7 +58,8 @@ flowchart LR
 | Connect a disabled platform | `503` with its message |
 | Successful callback | `302 ?connected=...`; account listed |
 | Same account signs in again | One account, updated |
-| Instagram sign-in with two accounts | Two accounts |
+| Instagram sign-in with two accounts on different result pages, and a Page with none | Two accounts |
+| Instagram sign-in when no Page has an Instagram account | `?error=platform`; nothing saved |
 | User cancelled | `?error=cancelled` |
 | Unknown, reused or missing `state`; cookie missing or different | `?error=expired` |
 | A required permission not granted | `?error=permissions`; nothing saved |

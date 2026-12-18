@@ -1,5 +1,5 @@
 Feature: fake YouTube, LinkedIn and Instagram
-  The authorization code chooses the behaviour: bad, noperm, two, short, or anything else for success.
+  The authorization code chooses the behaviour: bad, noperm, two, none (Instagram without an account), short, or anything else for success.
 
   Background:
     * def youtubeScope = 'https://www.googleapis.com/auth/youtube.force-ssl'
@@ -20,6 +20,9 @@ Feature: fake YouTube, LinkedIn and Instagram
     * def seconds = code == 'short' ? 1 : 3600
     * def response = { access_token: '#("tok-" + code)', expires_in: '#(seconds)', scope: '#(scope)' }
 
+  Scenario: pathMatches('/v27.0/oauth/access_token') && methodIs('post') && paramValue('grant_type') == 'fb_exchange_token'
+    * def response = { access_token: '#(paramValue("fb_exchange_token"))', token_type: 'bearer', expires_in: 5184000 }
+
   Scenario: pathMatches('/v27.0/oauth/access_token') && methodIs('post')
     * def response = { access_token: '#("tok-" + paramValue("code"))' }
 
@@ -31,15 +34,17 @@ Feature: fake YouTube, LinkedIn and Instagram
     * def response = { sub: '#("li-" + token.substring(4))', name: 'Pat Example' }
 
   Scenario: pathMatches('/v27.0/debug_token')
-    * def all = ['instagram_basic', 'instagram_content_publish']
+    * def all = ['instagram_basic', 'instagram_content_publish', 'pages_show_list', 'pages_read_engagement']
     * def granted = paramValue('input_token') == 'tok-noperm' ? ['instagram_basic'] : all
     * def response = { data: { is_valid: true, scopes: '#(granted)' } }
 
-  Scenario: pathMatches('/v27.0/me/assigned_instagram_accounts')
-    * def one = [ { id: '1001', username: 'first' } ]
-    * def two = [ { id: '1001', username: 'first' }, { id: '1002', username: 'second' } ]
-    * def data = bearer() == 'tok-two' ? two : one
-    * def response = { data: '#(data)' }
+  Scenario: pathMatches('/v27.0/me/accounts')
+    * def one = { data: [ { id: 'p1', instagram_business_account: { id: '1001', username: 'first' } } ] }
+    * def none = { data: [ { id: 'p1' } ] }
+    * def twoFirst = { data: [ { id: 'p1', instagram_business_account: { id: '1001', username: 'first' } }, { id: 'p2' } ], paging: { cursors: { after: 'c2' }, next: 'https://next.invalid' } }
+    * def twoSecond = { data: [ { id: 'p3', instagram_business_account: { id: '1002', username: 'second' } } ], paging: { cursors: { after: 'c3' } } }
+    * def token = bearer()
+    * def response = token == 'tok-none' ? none : token == 'tok-two' ? (paramValue('after') == 'c2' ? twoSecond : twoFirst) : one
 
   Scenario:
     * def responseStatus = 404

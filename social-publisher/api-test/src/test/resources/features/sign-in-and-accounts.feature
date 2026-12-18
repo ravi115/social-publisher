@@ -59,6 +59,7 @@ Feature: sign-in and accounts
     When method get
     Then status 200
     And match response == '#[2]'
+    And match response[*].external_id == ['1001', '1002']
 
   Scenario Outline: <platform> sign-in with code <code> ends in <error>
     * call read('register.feature') { platform: '<platform>' }
@@ -78,6 +79,7 @@ Feature: sign-in and accounts
       | YOUTUBE   | bad    | platform    |
       | LINKEDIN  | bad    | platform    |
       | INSTAGRAM | bad    | platform    |
+      | INSTAGRAM | none   | platform    |
 
   Scenario: cancelled, expired and reused sign-ins
     * call read('register.feature') { platform: 'YOUTUBE' }
