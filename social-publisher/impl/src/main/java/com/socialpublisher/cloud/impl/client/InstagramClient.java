@@ -10,12 +10,15 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.springframework.web.client.RestClient;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
 
 /** Facebook Login for Business with a user access token: the permissions come from the login configuration (config_id). */
 public class InstagramClient extends AbstractPlatformClient {
     /** A safety bound on the result pages of one sign-in. */
     private static final int MAX_PAGES = 50;
+    private static final Logger log = LoggerFactory.getLogger(InstagramClient.class);
 
     public InstagramClient(Map<String, String> appConfig, PlatformUrls urls, RestClient http) {
         super(appConfig, urls, http);
@@ -58,8 +61,12 @@ public class InstagramClient extends AbstractPlatformClient {
                 Map.of("input_token", tokens.accessToken(), "access_token", appToken)), null).path("data");
         List<String> permissions = new ArrayList<>();
         granted.path("scopes").forEach(scope -> permissions.add(scope.asString()));
+        List<String> targets = new ArrayList<>();
+        granted.path("granular_scopes").forEach(g -> targets.add(g.path("scope").asString() + "=" + g.path("target_ids").size()));
+        log.info("Instagram sign-in: permissions {}, assets chosen per permission {}", permissions, targets);
 
         Map<String, PlatformAccount> accounts = new LinkedHashMap<>();
+        int facebookPages = 0;
         String after = null;
         for (int page = 0; page < MAX_PAGES; page++) {
             Map<String, String> query = new LinkedHashMap<>();
@@ -70,6 +77,7 @@ public class InstagramClient extends AbstractPlatformClient {
             }
             JsonNode pages = get(url(urls.apiUrl(), "/" + version() + "/me/accounts", query), tokens.accessToken());
             for (JsonNode facebookPage : pages.path("data")) {
+                facebookPages++;
                 JsonNode account = facebookPage.path("instagram_business_account");
                 if (account.isMissingNode() || account.isNull()) {
                     continue;
@@ -86,6 +94,7 @@ public class InstagramClient extends AbstractPlatformClient {
                 break;
             }
         }
+        log.info("Instagram sign-in: {} Facebook Pages, {} with an Instagram account", facebookPages, accounts.size());
         return List.copyOf(accounts.values());
     }
 
