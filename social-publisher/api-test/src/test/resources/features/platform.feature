@@ -86,7 +86,7 @@ Feature: platform registration
     Given path 'api', 'platforms', 'supported'
     When method get
     Then status 200
-    And match response[0] == { platform: 'YOUTUBE', registered: true, enabled: true, app_config: { client_id: '', client_secret: '', scope: '' }, post_types: ['VIDEO'], operations: ['PUBLISH', 'GET', 'DELETE'] }
+    And match response[0] == { platform: 'YOUTUBE', registered: true, enabled: true, app_config: { client_id: '', client_secret: '', scope: '' }, post_types: ['VIDEO'], operations: ['PUBLISH', 'GET', 'LIST', 'CHANGE', 'DELETE'] }
 
     Given path 'api', 'platforms', 'youtube'
     When method get
