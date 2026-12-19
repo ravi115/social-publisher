@@ -7,9 +7,38 @@ tasks.named('test') {
     // Needs a running application, so it runs only when its address is given.
     def baseUrl = providers.gradleProperty('baseUrl')
     onlyIf { baseUrl.present }
+    useJUnitPlatform { excludeTags 'mock' }
     systemProperty 'baseUrl', baseUrl.getOrElse('')
+    // Every replica, comma separated; run.sh --replicas N passes them. Without it, baseUrl is the only one.
+    systemProperty 'replicaUrls', providers.gradleProperty('replicaUrls').getOrElse(baseUrl.getOrElse(''))
+    systemProperty 'replicas', providers.gradleProperty('replicas').getOrElse('1')
     systemProperty 'apiKey', providers.gradleProperty('apiKey').getOrElse('api-test-key')
     systemProperty 'mockPort', providers.gradleProperty('mockPort').getOrElse('9099')
+    // JSON file written by run.sh: the LocalStack links, sizes and SHA-256 of the test files.
+    systemProperty 'testFiles', providers.gradleProperty('testFiles').getOrElse('')
+    // Names of the replica containers (sp-qa-1 ...), for the tests that kill one with docker.
+    systemProperty 'replicaContainers', providers.gradleProperty('replicaContainers').getOrElse('')
+    // 100 MB bodies pass through the mock and the Karate client in memory.
+    maxHeapSize = '2g'
     outputs.upToDateWhen { false }
     testLogging.showStandardStreams = false
+}
+
+// The mock checks itself without the application: every platform call, every fault, every file mode.
+tasks.register('mockTest', Test) {
+    description = 'Checks the stateful mock platform on its own (no application needed).'
+    group = 'verification'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform { includeTags 'mock' }
+    maxHeapSize = '2g'
+    outputs.upToDateWhen { false }
+    testLogging {
+        events 'passed', 'failed', 'skipped'
+        exceptionFormat = 'full'
+    }
+}
+
+tasks.named('check') {
+    dependsOn 'mockTest'
 }

@@ -1,23 +1,26 @@
 package com.socialpublisher.cloud.apitest;
 
-import io.karatelabs.core.MockServer;
+import com.socialpublisher.cloud.apitest.mock.MockPlatform;
 import io.karatelabs.junit6.Karate;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 
-/** Runs every feature against the application at baseUrl, with a mock in place of the three platforms. */
+/**
+ * Runs every feature against the application at baseUrl (or the replicas in replicaUrls), with the stateful
+ * mock in place of the three platforms. The mock runs in this JVM, so a test can set a fault, read the call
+ * log or release a held answer through its control API ({@code mockUrl} in karate-config.js).
+ */
 class ApiTest {
-    private static MockServer platforms;
+    private static MockPlatform platforms;
 
     @BeforeAll
     static void startMock() {
-        platforms = MockServer.feature("classpath:platforms-mock.feature")
-                .host("0.0.0.0").port(Integer.getInteger("mockPort", 9099)).start();
+        platforms = MockPlatform.start(Integer.getInteger("mockPort", 9099));
     }
 
     @AfterAll
     static void stopMock() {
-        platforms.stopAndWait();
+        platforms.stop();
     }
 
     @Karate.Test

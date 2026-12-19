@@ -142,7 +142,7 @@ What was tested is what runs: only the profile and the environment variables dif
 | API, several replicas | Many replicas on one database never repeat or lose an upload, also when one is killed | `api-test/run.sh postgres --replicas 3` |
 
 ### The mock platform
-**Where it runs:** not in a container. It is Karate's own mock server, started by the test run on the host (port 9099), in the same process as the tests. The QA replicas reach it as `host.docker.internal:9099`. It is test code only and is not part of the image. Running in the same process is what lets a test set a fault, read the call log, or release a held answer directly.
+**Where it runs:** not in a container. It is a small Java server built on Karate's HTTP server, started by the test run on the host (port 9099), in the same process as the tests. The QA replicas reach it as `host.docker.internal:9099`. It is test code only and is not part of the image. Running in the same process is what lets a test set a fault, read the call log, or release a held answer directly.
 
 One Karate mock serves fake Instagram, YouTube and LinkedIn. It **keeps state** (containers, upload addresses, bytes received, posts made), **counts every call**, and offers `GET /mock/calls` (the call log) and `POST /mock/reset`, so a test can say "publish was called exactly once". It speaks only the calls in [knowledgebase/curl](../knowledgebase/curl/):
 
