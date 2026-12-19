@@ -6,6 +6,7 @@
 erDiagram
     platform ||--o{ account : "platform_id"
     platform ||--o{ oauth_state : "platform_id"
+    account ||--o{ upload : "account_id"
 ```
 
 ## platform
@@ -127,5 +128,51 @@ This stops someone else from attaching an account through a link they made. A ro
 
 A platform registration cannot be deleted while it has accounts.
 
+## Instagram operations
+Tables for posting to Instagram ([API](api.md#instagram-operations), [LLD](lld.md#instagram-operations)).
+
+**Rule for every table from here on:** `account_id` is part of the primary key and every query filters by it. Today one API key opens every account; when keys per account arrive, the check is added to the code and the tables do not change.
+
+### upload
+One row per upload request. It is the only record of what was asked and how far it got, so any replica, or the same one after a restart, can carry on.
+
+**What this table is used for**
+- Gives the caller an `upload_id` immediately, before anything is sent to Instagram.
+- Keeps the request as it was sent, so a restarted server knows what to upload.
+- Keeps Instagram's container ID the moment it exists, so a retry never creates or publishes twice.
+- Holds when each upload is next due and which replica has it, so workers never take the same one.
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| `account_id` | uuid | no | Primary key, part 1. Foreign key to `account.id` |
+| `id` | uuid | no | Primary key, part 2: the `upload_id` |
+| `post_type` | varchar(16) | no | `REEL`, `IMAGE`, `STORY`, `CAROUSEL` |
+| `request` | clob | no | The caller's JSON body, unchanged |
+| `status` | varchar(16) | no | `ACCEPTED`, `PROCESSING`, `PUBLISHING`, `PUBLISHED`, `FAILED` |
+| `container_id` | varchar(64) | yes | Instagram's container; for a carousel, the whole-post container |
+| `item_container_ids` | clob | yes | Carousel only: JSON list of the item containers created so far |
+| `media_id` | varchar(64) | yes | Set when published |
+| `permalink` | varchar(2048) | yes | Set when published |
+| `error` | clob | yes | JSON: `status`, `detail` and the platform's own error object |
+| `attempts` | int | no | Failed tries of the current step; `0` otherwise |
+| `next_run_at` | timestamp | no | When a worker should look at it next |
+| `claimed_until` | timestamp | yes | A worker holds it until then; empty: free |
+| `expires_at` | timestamp | no | `created_at` + 24 hours, when Instagram drops the container |
+| `created_at`, `updated_at` | timestamp | no | |
+
+Index: (`status`, `next_run_at`), used by the workers. No token is stored here; the account's token is read when a step runs. Instagram's access token never leaves `account`.
+
+**Status**
+
+| Status | Meaning | What was sent to Instagram |
+|---|---|---|
+| `ACCEPTED` | Saved; the container is being created | Nothing, or the create call (the answer may not be saved yet) |
+| `PROCESSING` | Container saved; Instagram is processing the file | Create |
+| `PUBLISHING` | Marked just before the publish call | Create; publish may or may not have gone out |
+| `PUBLISHED` | Done; `media_id` and `permalink` set | Everything |
+| `FAILED` | Stopped; `error` says why | Anything up to the failure |
+
+Disconnecting an account deletes its uploads. It is refused with `409` while one is `ACCEPTED`, `PROCESSING` or `PUBLISHING`.
+
 ## Engine
-H2 by default; PostgreSQL or MySQL through `DB_URL`. Tables are created and updated at startup by JPA/Hibernate; no Flyway. JSON is stored as text so all three behave the same.
+H2 by default; PostgreSQL or MySQL through `DB_URL`. Tables are created and updated at startup by JPA/Hibernate; no Flyway. JSON is stored as text so all three behave the same. All tables use one connection pool ([architecture](architecture.md#pools-and-threads)).

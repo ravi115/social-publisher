@@ -1,6 +1,6 @@
 # Low level design
 
-**Status: built.**
+**Status: built, except the Instagram operations section (design, for review).**
 
 In the class diagrams `-` is private, `+` is public, `#` is protected, `$` is static and `Map` is String to String.
 
@@ -487,6 +487,218 @@ sequenceDiagram
 
 Payloads: [knowledgebase](../knowledgebase/curl/). Renewing tokens is part of publishing, which uses them.
 
+## Instagram operations
+
+**Status: design, for review.** Contract: [api](api.md#platform-operations). Table: [database](database.md#instagram-operations). Flow and pools: [architecture](architecture.md#instagram-operations).
+
+### Controllers and services
+`InstagramController` implements the generated `InstagramApi`, `UploadController` the generated `UploadApi`. They convert and call the service; no logic.
+
+```mermaid
+classDiagram
+  class InstagramController {
+    -UploadService uploads
+    -InstagramPostService posts
+    +postReel(UUID id, JsonNode body) ResponseEntity
+    +postImage(UUID id, JsonNode body) ResponseEntity
+    +postStory(UUID id, JsonNode body) ResponseEntity
+    +postCarousel(UUID id, JsonNode body) ResponseEntity
+    +getPost(UUID id, String mediaId) ResponseEntity
+  }
+  class UploadController {
+    -UploadService uploads
+    +getUpload(UUID id, UUID uploadId) ResponseEntity
+  }
+  class UploadService {
+    <<interface>>
+    +accept(UUID accountId, PostType type, JsonNode request) Upload
+    +get(UUID accountId, UUID uploadId) Upload
+  }
+  class UploadServiceImpl {
+    -AccountRepository accounts
+    -PlatformRepository platforms
+    -UploadRepository uploads
+    -List~RequestValidator~ validators
+  }
+  class RequestValidator {
+    <<interface>>
+    +platform() PlatformType
+    +validate(PostType type, JsonNode request) void
+  }
+  class InstagramRequestValidator
+  class InstagramPostService {
+    <<interface>>
+    +get(UUID accountId, String mediaId) JsonNode
+  }
+  class Upload {
+    UUID accountId
+    UUID id
+    PlatformType platform
+    PostType postType
+    UploadStatus status
+    String mediaId
+    String permalink
+    UploadError error
+    Instant createdAt
+    Instant updatedAt
+  }
+  class UploadStatus {
+    <<enumeration>>
+    ACCEPTED
+    PROCESSING
+    PUBLISHING
+    PUBLISHED
+    FAILED
+  }
+  InstagramController --> UploadService
+  InstagramController --> InstagramPostService
+  UploadController --> UploadService
+  UploadService <|.. UploadServiceImpl
+  UploadServiceImpl --> RequestValidator
+  RequestValidator <|.. InstagramRequestValidator
+  UploadService ..> Upload
+  Upload --> UploadStatus
+```
+
+`accept` checks that the account exists, belongs to the platform in the path, is `CONNECTED`, and that the platform is enabled; then `RequestValidator` checks the required field of that type (`video_url`, `image_url`, one of the two for a story, `items` for a carousel). It saves the row as `ACCEPTED` with `next_run_at` = now and returns. It sends nothing to the platform. Another platform adds its own `RequestValidator` and `PlatformUploader`.
+
+### Database layer
+```mermaid
+classDiagram
+  class UploadRepository {
+    -UploadJpaRepository jpa
+    +save(Upload upload) Upload
+    +find(UUID accountId, UUID uploadId) Optional~Upload~
+    +claimDue(int limit, Instant now, Duration lease) List~UploadKey~
+    +update(UploadKey key, UploadChange change) void
+    +hasActive(UUID accountId) boolean
+    +deleteByAccount(UUID accountId) void
+  }
+  class UploadJpaRepository {
+    <<interface>>
+    +findDue(Instant now, Pageable page) List~UploadEntity~
+    +claim(UUID accountId, UUID id, Instant now, Instant until) int
+  }
+  class UploadEntity {
+    -UploadKey key
+    -PostType postType
+    -String request
+    -UploadStatus status
+    -String containerId
+    -String itemContainerIds
+    -String mediaId
+    -String permalink
+    -String error
+    -int attempts
+    -Instant nextRunAt
+    -Instant claimedUntil
+    -Instant expiresAt
+    -Instant createdAt
+    -Instant updatedAt
+  }
+  class UploadKey {
+    UUID accountId
+    UUID id
+  }
+  UploadRepository --> UploadJpaRepository
+  UploadJpaRepository --> UploadEntity
+  UploadEntity --> UploadKey
+```
+
+- `UploadKey` is the composite primary key (`account_id`, `id`). Every method takes the account ID; there is no lookup by `id` alone.
+- `claim` is one `UPDATE ... SET claimed_until = :until WHERE account_id = :a AND id = :id AND (claimed_until IS NULL OR claimed_until < :now)`. It returns `1` for the one replica that got the row and `0` for the others. It works the same on H2, PostgreSQL and MySQL.
+- `claimDue` takes rows with `next_run_at <= now` and a status that is not `PUBLISHED` or `FAILED`, skips an account that already has a claimed row, and claims them one by one.
+- `update` writes the result of a step (status, ids, `next_run_at`, `attempts`, `error`) and clears `claimed_until`, in one short transaction.
+
+### Worker
+```mermaid
+classDiagram
+  class UploadWorker {
+    -UploadRepository uploads
+    -AccountRepository accounts
+    -Map~PlatformType,PlatformUploader~ uploaders
+    -Executor virtualThreads
+    -Semaphore slots
+    +sweep() void
+    -run(UploadKey key) void
+  }
+  class PlatformUploader {
+    <<interface>>
+    +platform() PlatformType
+    +step(Upload upload, TokenSet tokens) StepResult
+  }
+  class InstagramUploader {
+    -PlatformClientFactory clients
+  }
+  class StepResult {
+    UploadStatus status
+    UploadChange change
+    Duration nextIn
+  }
+  class InstagramPublisher {
+    <<interface>>
+    +createContainer(String igUserId, Map fields, TokenSet tokens) String
+    +containerStatus(String containerId, TokenSet tokens) ContainerStatus
+    +publish(String igUserId, String containerId, TokenSet tokens) String
+    +media(String mediaId, TokenSet tokens) JsonNode
+  }
+  UploadWorker --> PlatformUploader
+  PlatformUploader <|.. InstagramUploader
+  InstagramUploader ..> InstagramPublisher
+  InstagramPublisher <|.. InstagramClient
+  PlatformUploader ..> StepResult
+```
+
+- `sweep()` is `@Scheduled` (every `app.uploads.poll-seconds`, default 5). It claims due rows and starts `run` for each on a virtual thread, if a slot is free (`app.uploads.max-concurrent`, default 50).
+- `run` reads the row and the account's token, calls `step` once, and saves the result. It holds no database connection while `step` calls the platform.
+- `InstagramClient` gets the four `InstagramPublisher` methods. They send the caller's fields unchanged, add `media_type`, and use the shared `RestClient`.
+
+### States and steps
+```mermaid
+stateDiagram-v2
+  [*] --> ACCEPTED: POST saved
+  ACCEPTED --> PROCESSING: container created, id saved
+  PROCESSING --> PROCESSING: IN_PROGRESS, look again later
+  PROCESSING --> PUBLISHING: FINISHED
+  PUBLISHING --> PUBLISHED: media id and link saved
+  ACCEPTED --> FAILED: platform 4xx
+  PROCESSING --> FAILED: ERROR, EXPIRED or 24 hours passed
+  PUBLISHING --> FAILED: platform 4xx
+  PUBLISHED --> [*]
+  FAILED --> [*]
+```
+
+What one step does, and what recovery does when it finds the row in that status:
+
+| Status | Step | If the server died during it |
+|---|---|---|
+| `ACCEPTED` | Create the container (carousel: each missing item, then the whole post). Save its ID. Next: `PROCESSING` | Create again. At worst one unused container, which Instagram drops after 24 hours |
+| `PROCESSING` | `GET` the container's `status_code`. `FINISHED`: next `PUBLISHING`. `IN_PROGRESS`: look again in `app.uploads.check-seconds` (default 10). `ERROR` or `EXPIRED`: `FAILED` | Nothing is lost; the check just runs again |
+| `PUBLISHING` | Save the status first, then call `media_publish`, then read the link, save `PUBLISHED` | Ask Instagram for the container's `status_code` first. `PUBLISHED`: do not publish; save the result. Anything else: publish |
+
+Publishing is the only step that must not run twice, and it is the only one that checks first. A timeout or `5xx` sets `attempts + 1` and `next_run_at` a little later (10 s, then 30 s, 90 s, 4.5 min, 13.5 min); the sixth failure is `FAILED`. A `4xx` is `FAILED` at once with the platform's error.
+
+**Open point:** after a crash between Instagram publishing and our saving the result, the container's `status_code` says `PUBLISHED` but not the post ID. Meta's pages do not say whether the container returns it. To be checked before code: if not, the post is found in the account's recent posts by its container.
+
+### Configuration
+| Key | Default | Does |
+|---|---|---|
+| `app.uploads.poll-seconds` | 5 | How often a replica looks for due uploads |
+| `app.uploads.check-seconds` | 10 | Wait between checks of a processing container |
+| `app.uploads.max-concurrent` | 50 | Steps running at once on one replica |
+| `app.uploads.lease-seconds` | 120 | How long a claimed row stays held if the replica dies |
+| `spring.datasource.hikari.maximum-pool-size` | 10 | The one database pool |
+
+Meta's guide suggests checking a container once a minute; 10 seconds worked in the test on 2026-12-19, and the value is configurable.
+
+### Threads and pools
+- **Java 25, Spring Boot 4.2.0, Tomcat 11** (WAR in `tomcat:11.0-jre25-temurin`). `application.yml` already has `spring.threads.virtual.enabled: true`: Spring's executors and scheduler use virtual threads, also in a WAR. Tomcat's own request threads are not changed by it (that would be `useVirtualThreads` on the Tomcat executor in `server.xml`); uploads do not run on them.
+- Java 24 and later no longer pin a virtual thread inside `synchronized` code, so a blocking platform call is cheap.
+- **One `DataSource`** (HikariCP) for every table. Virtual threads can outnumber its connections, so steps keep transactions short and take no connection while a platform call runs.
+- **One shared `RestClient`** (in `PlatformClientFactory`) for every platform call.
+
+**Library check.** `db-scheduler` 17.3.0 has a Spring Boot 4 starter (Java 17+), but its database list does not include H2, our default, and it would add a second table beside `upload`. So the design above keeps the schedule in `upload` itself (`next_run_at`, `claimed_until`), which works on H2, PostgreSQL and MySQL alike. If H2 stops being the default, `db-scheduler` could replace `claimDue` and `sweep`.
+
 ## Unit tests
 JUnit, Mockito and AssertJ, in the module of the class under test. API level cases are in [test](test.md).
 
@@ -506,3 +718,8 @@ JUnit, Mockito and AssertJ, in the module of the class under test. API level cas
 | `Account` | `EXPIRED` only when expired with no refresh token |
 | `ApiErrors` | Each exception to its status; `500` has the fixed message and no internal detail |
 | Log masking | Tokens, secrets and codes never appear in a log line |
+| `UploadServiceImpl` | Unknown account; account of another platform; not `CONNECTED`; platform disabled; row saved `ACCEPTED` and nothing sent |
+| `InstagramRequestValidator` | Required field per type; story with neither or both of image and video; carousel with 1 or 21 items |
+| `UploadRepository` | One replica wins a claim; a claimed row is skipped until the lease ends; no lookup without the account ID; same `id` under another account is not found |
+| `UploadWorker` | Each status runs its step; a failing step leaves the row retryable; slot limit respected; one running step per account |
+| `InstagramUploader` | Create, check and publish calls with the caller's fields unchanged; `PUBLISHING` after a crash asks Instagram first and does not publish twice; `4xx` fails at once; `5xx` retries with the delays |

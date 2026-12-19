@@ -244,7 +244,7 @@ X-API-Key: <key>
 DELETE /api/accounts/{id}
 X-API-Key: <key>
 ```
-**Response** `204`. Deletes our stored tokens and details. To withdraw access at the platform too, the user removes the app in that platform's settings.
+**Response** `204`. Deletes our stored tokens, details and the account's uploads. `409` while an upload is still running. To withdraw access at the platform too, the user removes the app in that platform's settings.
 
 ## The UI
 A separate container ([Docker](docker.md)) serves the UI at `/` and passes `/social-publisher/*` to the API, so both have one address. It asks for the API key and keeps it in the browser tab.
@@ -261,9 +261,67 @@ A separate container ([Docker](docker.md)) serves the UI at `/` and passes `/soc
 **Status: design, for review.** Each platform has its **own** upload API under `/api/accounts/{id}/<platform>/...`. We do not build one common post format: Instagram, YouTube and LinkedIn take different fields and have different limits. We are a thin proxy:
 
 - The request body is the **platform's own fields, unchanged**. We add nothing and rename nothing, so any option the platform supports works without a code change.
-- We check only what we need to call the platform: the account exists, belongs to this platform and is `CONNECTED`, the platform is enabled, and the one field that names the file is present.
-- Everything else (file size, shape, caption length, quota, permissions) is decided by the platform. Its error is passed back as it is, so the caller sees what to fix.
+- We check only what we need to call the platform: the account exists, belongs to this platform and is `CONNECTED`, the platform is enabled, and the field that names the file is present.
+- Everything else (file size, shape, caption length, quota, permissions) is decided by the platform. Its error is returned as it is, so the caller sees what to fix.
 - We do not host files. The caller sends public HTTPS links.
+- We do not check for duplicates. The same request sent twice is two posts, as on the platform itself.
+
+## Uploads
+Every upload, on every platform, works the same way:
+
+1. The caller sends the platform's fields. We save them and return `202` with an `upload_id` at once.
+2. The server does the rest in the background and keeps the progress in the database ([architecture](architecture.md#instagram-operations)). A server restart does not lose it.
+3. The caller reads the status with the `upload_id` until it is `PUBLISHED` or `FAILED`.
+
+| Method | Path | Does |
+|---|---|---|
+| GET | `/api/accounts/{id}/uploads/{upload_id}` | Status of an upload |
+
+```http
+GET /api/accounts/{id}/uploads/{upload_id}
+X-API-Key: <key>
+```
+**Response** `200`
+```json
+{
+  "upload_id": "5d0c6a2e-8f3b-4c19-9a47-1e2f3a4b5c6d",
+  "platform": "INSTAGRAM",
+  "post_type": "REEL",
+  "status": "PUBLISHED",
+  "media_id": "18653741212011693",
+  "permalink": "https://www.instagram.com/reel/DhHO196xgYV/",
+  "error": null,
+  "created_at": "2026-12-19T02:14:00Z",
+  "updated_at": "2026-12-19T02:16:23Z"
+}
+```
+| `status` | Meaning |
+|---|---|
+| `ACCEPTED` | Saved; the platform has not been told yet, or has just been |
+| `PROCESSING` | The platform is processing the files |
+| `PUBLISHING` | Being published now |
+| `PUBLISHED` | Done; `media_id` and `permalink` are set |
+| `FAILED` | Stopped; `error` says why |
+
+`404` if the upload does not exist for that account.
+
+### Failures
+The platform's own error is kept and returned unchanged, so the caller knows what to do:
+```json
+{
+  "status": "FAILED",
+  "error": {
+    "status": 400,
+    "detail": "Only photos or videos can be uploaded",
+    "platform_error": { "message": "...", "type": "OAuthException", "code": 9004, "error_subcode": 2207052 }
+  }
+}
+```
+`detail` is the platform's own user-facing message; `platform_error` is its error object, untouched. Our own failures are `FAILED` with `detail` saying what happened (for example the account's token expired).
+
+**What is retried.** A timeout or a platform `5xx` is tried again, up to 5 times, a little later each time. A platform `4xx` (a bad file, a limit, a missing permission) is not: the upload is `FAILED` at once. An upload also fails when the platform's container expires (24 hours).
+
+**After a restart.** Each replica picks up unfinished uploads from the database and continues where they stopped. Publishing is never repeated: before publishing again, we ask the platform whether it already did.
 
 ## Instagram operations
 
@@ -275,30 +333,15 @@ Instagram posts a reel, an image, a story or a carousel. Each has different fiel
 | POST | `/api/accounts/{id}/instagram/images` | Post an image |
 | POST | `/api/accounts/{id}/instagram/stories` | Post a story (an image **or** a video) |
 | POST | `/api/accounts/{id}/instagram/carousels` | Post a carousel |
-| GET | `/api/accounts/{id}/instagram/containers/{container_id}` | Processing status of an upload |
-| POST | `/api/accounts/{id}/instagram/containers/{container_id}/publish` | Publish an upload that was still processing |
 | GET | `/api/accounts/{id}/instagram/posts/{media_id}` | Get a published post |
 
-There is no delete: Instagram does not allow it with this login ([instagram.md](instagram.md)). A story with text is not possible either: stories take only an image or a video, so the text has to be in the picture.
+Status: [Uploads](#uploads). There is no delete: Instagram does not allow it with this login ([instagram.md](instagram.md)). A story with text is not possible: stories take only an image or a video, so the text has to be in the picture.
 
-### What one upload call does
-Each `POST` does the whole flow in one call, using the account's stored token:
-
-1. Create the container at Instagram (`media_type` is set by the path, not by you).
-2. Wait until Instagram has processed the file, up to 5 minutes.
-3. Publish it, **once**. We never retry a publish, because a second one makes a duplicate post.
-4. Read back the link.
-
-**Response** `201`
+**Response of every upload call** `202`
 ```json
-{ "container_id": "17907148122455361", "media_id": "18653741212011693", "permalink": "https://www.instagram.com/reel/DhHO196xgYV/" }
+{ "upload_id": "5d0c6a2e-8f3b-4c19-9a47-1e2f3a4b5c6d", "status": "ACCEPTED" }
 ```
-
-If Instagram is still processing after 5 minutes, nothing is published and the response is `202`:
-```json
-{ "container_id": "17907148122455361", "status_code": "IN_PROGRESS" }
-```
-The caller then checks `GET .../containers/{container_id}` and, at `FINISHED`, calls `POST .../containers/{container_id}/publish` (no body). The container is valid for 24 hours.
+What the server does for each: create the container at Instagram (`media_type` is set by the path), check it until Instagram says it is ready, publish it once, read back the link. The field-by-field meaning is in [knowledgebase/curl/instagram.md](../knowledgebase/curl/instagram.md).
 
 ### Reel
 ```http
@@ -336,7 +379,7 @@ or
 ```json
 { "video_url": "https://.../story.mp4" }
 ```
-Required: exactly one of `image_url` or `video_url` (we return `400` if neither or both). Optional: `user_tags`. No caption.
+Required: exactly one of `image_url` or `video_url` (`400` if neither or both). Optional: `user_tags`. No caption.
 
 ### Carousel
 ```http
@@ -351,34 +394,24 @@ POST /api/accounts/{id}/instagram/carousels
   ]
 }
 ```
-Required: `items`, 2 to 20, each with exactly one of `image_url` or `video_url`. Optional: `caption`, `collaborators`, `location_id`, `is_ai_generated`. Each item also takes `alt_text` and `user_tags`. We create a container per item, wait for all of them, create the carousel container, wait, and publish.
+Required: `items`, 2 to 20, each with exactly one of `image_url` or `video_url`. Optional: `caption`, `collaborators`, `location_id`, `is_ai_generated`. Each item also takes `alt_text` and `user_tags`. The server creates a container per item, then the carousel container, waits, and publishes.
 
-### Field reference
-Every field above is Instagram's own, with the limits and meanings in [knowledgebase/curl/instagram.md](../knowledgebase/curl/instagram.md). The only names we add are `items` (the carousel list) and `container_id`, `media_id`, `permalink` in responses.
+### Get a post
+```http
+GET /api/accounts/{id}/instagram/posts/{media_id}
+```
+**Response** `200`: `id`, `permalink`, `media_type`, `media_product_type`, `timestamp`, as Instagram returns them.
 
-### Errors
+### Errors of the calls above
 | Status | When |
 |---|---|
-| `400` | A field we check is missing or wrong (see above); the account is not an Instagram account |
+| `400` | A field we check is missing or wrong; the account is not an Instagram account |
 | `401` | Missing or wrong `X-API-Key` |
 | `404` | Unknown account |
 | `409` | The account is not `CONNECTED` (expired or revoked); the user has to connect again |
 | `503` | Instagram is disabled by the admin; `detail` is its message |
-| platform errors | See below |
+| `502` | (Get a post) Instagram did not answer; a refusal is returned with Instagram's own status and message |
 
-**Platform errors are passed through.** When Instagram refuses a call (a bad file, a wrong shape, a daily limit, a missing permission), we return its HTTP status for `4xx` and `502` for `5xx` or no answer, with Instagram's own message:
-```json
-{
-  "title": "Instagram rejected the request",
-  "status": 400,
-  "detail": "Only photos or videos can be uploaded",
-  "platform": "INSTAGRAM",
-  "platform_error": { "message": "...", "type": "OAuthException", "code": 9004, "error_subcode": 2207052 }
-}
-```
-`detail` is the platform's user-facing message; `platform_error` is its error object, unchanged. If processing fails (`status_code` `ERROR`), the same shape is returned with the reason from Instagram.
+Errors that happen while an upload runs are not returned by the `POST`; they appear on the status ([Failures](#failures)).
 
-### Open points for the owner
-- **Long call.** An upload waits up to 5 minutes, so the caller's HTTP client and the web proxy must allow that. If that is a problem, the alternative is to return `202` at once, always, and have the caller poll.
-- **Larger files.** Instagram also has a resumable upload for big videos. We leave it out until a file needs it.
-- **YouTube and LinkedIn** get their own sections next, in the same shape, once their payloads are agreed.
+**Later:** YouTube and LinkedIn get their own sections, in the same shape.
