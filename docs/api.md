@@ -320,6 +320,8 @@ X-API-Key: <key>
 | `PUBLISHED` | Done; `post_id` and `permalink` are set |
 | `FAILED` | Stopped; `error` says why |
 
+In one rare case an Instagram upload is `PUBLISHED` with an empty `post_id`: the server stopped just as Instagram published. Instagram confirms the post exists but gives no ID for it. The post is in the list call.
+
 `404` if the upload does not exist for that account.
 
 ### List uploads
@@ -350,7 +352,7 @@ The platform's own error is kept and returned unchanged, so the caller knows wha
 
 **What is retried.** A timeout or a platform `5xx` is tried again, up to 5 times, a little later each time (not the call that makes a LinkedIn post: it may already exist, so that upload ends as `FAILED` and is not sent again). A platform `4xx` (a bad file, a limit, a missing permission) is not: the upload is `FAILED` at once. An upload also fails when the platform says it has expired (Instagram drops an unpublished container after 24 hours). We set no time limit of our own: expiry is the platform's.
 
-**After a restart.** Each replica picks up unfinished uploads from the database and continues where they stopped. A file send continues from the byte the platform has. A post is never made twice: before publishing again we ask the platform, and where the platform cannot be asked (LinkedIn) the upload is stopped as `FAILED` and not sent again ([LLD](lld.md#states-and-steps)).
+**After a restart.** Each replica picks up unfinished uploads from the database and continues where they stopped. A file send continues from the byte the platform has. A post is never made twice: before publishing again we ask the platform, and where the platform cannot be asked (LinkedIn) the upload is `FAILED` with a message that it may or may not have been posted, and it is not sent again ([LLD](lld.md#a-crash-while-posting)).
 
 **Errors of every upload call**
 
@@ -379,6 +381,7 @@ Instagram posts a reel, an image, a story or a carousel. Each has different fiel
 | POST | `/api/accounts/{id}/instagram/images` | Post an image |
 | POST | `/api/accounts/{id}/instagram/stories` | Post a story (an image **or** a video) |
 | POST | `/api/accounts/{id}/instagram/carousels` | Post a carousel |
+| GET | `/api/accounts/{id}/instagram/posts` | List the account's posts (caption, type, link) |
 | GET | `/api/accounts/{id}/instagram/posts/{post_id}` | Get a published post |
 
 Status: [Uploads](#uploads). There is no delete and no change: Instagram does not allow them with this login ([instagram.md](instagram.md)). A story with text is not possible: stories take only an image or a video, so the text has to be in the picture.
@@ -437,6 +440,12 @@ POST /api/accounts/{id}/instagram/carousels
 }
 ```
 Required: `items`, 2 to 20, each with exactly one of `image_url` or `video_url`. Optional: `caption`, `collaborators`, `location_id`, `is_ai_generated`. Each item also takes `alt_text` and `user_tags`. The server creates a container per item, then the carousel container, waits, and publishes.
+
+### List posts
+```http
+GET /api/accounts/{id}/instagram/posts?limit=25&after=<cursor>
+```
+**Response** `200`: `data` (each post with `id`, `caption`, `media_type`, `media_product_type`, `permalink`, `timestamp`, `thumbnail_url`) and `paging`, as Instagram returns them; `after` is the cursor from `paging`. Newest first. This is how a caller finds a post's `post_id` from its caption.
 
 ### Get a post
 ```http

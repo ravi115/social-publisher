@@ -505,6 +505,7 @@ classDiagram
     +postImage(UUID id, JsonNode body) ResponseEntity
     +postStory(UUID id, JsonNode body) ResponseEntity
     +postCarousel(UUID id, JsonNode body) ResponseEntity
+    +listPosts(UUID id, Integer limit, String after) ResponseEntity
     +getPost(UUID id, String postId) ResponseEntity
   }
   class YouTubeController {
@@ -557,6 +558,7 @@ classDiagram
   class LinkedInRequestValidator
   class InstagramPostService {
     <<interface>>
+    +list(UUID accountId, Integer limit, String after) JsonNode
     +get(UUID accountId, String postId) JsonNode
   }
   class YouTubePostService {
@@ -587,7 +589,7 @@ classDiagram
 
 `accept` checks that the account exists, belongs to the platform in the path, is `CONNECTED`, and that the platform is enabled; then that platform's `RequestValidator` checks the fields that name files and the required field of the type. It saves the row as `ACCEPTED` with `next_run_at` = now and returns. It sends nothing to the platform. `get` reads `upload` and asks the platform's `PlatformUploader.result` for `post_id` and `permalink`.
 
-The `...PostService` classes are single calls to the platform with the account's token (`InstagramPublisher.media`, `YouTubePublisher.video`, `update`, `delete`, `LinkedInPublisher.post`, `changePost`, `deletePost`). They create no upload row. `YouTubePostService.change` sets `id` from the path and `part` from the parts present in the body.
+The `...PostService` classes are single calls to the platform with the account's token (`InstagramPublisher.media`, `InstagramPublisher.recentMedia`, `YouTubePublisher.video`, `update`, `delete`, `LinkedInPublisher.post`, `changePost`, `deletePost`). They create no upload row. `YouTubePostService.change` sets `id` from the path and `part` from the parts present in the body.
 
 ### The data
 ```mermaid
@@ -787,6 +789,7 @@ classDiagram
     +containerStatus(String containerId, TokenSet tokens) ContainerStatus
     +publish(String igUserId, String containerId, TokenSet tokens) String
     +media(String mediaId, TokenSet tokens) JsonNode
+    +recentMedia(String igUserId, Integer limit, String after, TokenSet tokens) JsonNode
   }
   class YouTubePublisher {
     <<interface>>
@@ -860,13 +863,14 @@ Every step reads the platform's row first and does what is next. A timeout or `5
 |---|---|---|
 | `ACCEPTED` | Create the container (carousel: each missing item, then the whole post). Save its ID. Next: `PROCESSING` | Create again. At worst one unused container, which Instagram drops after 24 hours |
 | `PROCESSING` | `GET` the container's `status_code`. `FINISHED`: next `PUBLISHING`. `IN_PROGRESS`: look again in `app.uploads.check-seconds` (default 10). `ERROR` or `EXPIRED`: `FAILED` | Nothing is lost; the check just runs again |
-| `PUBLISHING` | Save the status first, then call `media_publish`, read the link, save `media_id` and `permalink`, `PUBLISHED` | Ask Instagram for the container's `status_code` first. `PUBLISHED`: do not publish; save the result. Anything else: publish |
+| `PUBLISHING` | Save the status first, then call `media_publish`, read the link, save `media_id` and `permalink`, `PUBLISHED` | Ask Instagram for the container's `status_code` first. `PUBLISHED`: do not publish; save `PUBLISHED` (see below). Anything else: publish |
 
 **A crash after Instagram published.** The case: `media_publish` made the post and returned its ID, and the server died before saving it. On restart the row says `PUBLISHING`.
-1. We ask Instagram for the container. Its `status_code` says `PUBLISHED`, so we know the post exists and **do not publish again**. No duplicate.
-2. We still need the post's ID and link. Whether the container itself returns the post ID is not in Meta's pages; it is tested once when we code.
-3. If it does not, we take the newest post of the account (`GET /<ig-user-id>/media`) that was created after the row went to `PUBLISHING` and has the same type, and save its ID and link.
-4. If none is found, the upload is `FAILED` with `Posted, but its ID could not be read`. Nothing is posted again.
+1. We ask Instagram for the container. Its `status_code` says `PUBLISHED`, so the post exists and **we do not publish again**. No duplicate.
+2. The container does not return the post's ID, so we save the upload as `PUBLISHED` with no `post_id` and no `permalink`. The status call says it is published.
+3. The caller who wants the ID lists the account's posts ([API](api.md#list-posts)) and picks the post by its caption.
+
+We do not search for the post ourselves. The upload ID is the caller's key; the post ID is a convenience that is usually there.
 
 #### YouTube
 The file moves in pieces of at most `app.uploads.chunk-mb` (a multiple of 256 KB, as YouTube requires), one piece per step. A video can be gigabytes; one piece per step means a crash loses at most one piece.
@@ -902,7 +906,7 @@ The two "see below" cases look the same from outside as the first one: the row s
 
 - **Instagram** is asked about its container, which says whether it was published, so the post is never sent twice ([Instagram](#instagram)).
 - **YouTube** has no such moment: resuming the same upload address returns the same video.
-- **LinkedIn** cannot be asked: reading posts needs a permission LinkedIn gives only to approved apps, and the post call has no key that would make a repeat safe. So the rule is: **when unsure, never post again.** The upload is `FAILED` with `SERVICE` and `Upload was interrupted while posting; it was not sent again`. The caller sees it did not complete, and sending it again is the caller's decision, as with any duplicate. The service never creates one on its own.
+- **LinkedIn** cannot be asked: reading posts needs a permission LinkedIn gives only to approved apps, and the post call has no key that would make a repeat safe. So the rule is: **when unsure, never post again.** The upload is `FAILED` with `SERVICE` and `The upload was interrupted while posting, so we cannot tell whether LinkedIn published it. It was not sent again. If it is not on the profile, send the request again.` Sending it again is the caller's decision, as with any duplicate. The service never creates one on its own.
 
 **Errors.** `UploadError.of` turns what a step caught into the stored error: a platform refusal (`PlatformCallException`) is `PLATFORM`, a timeout or connection failure is `NETWORK`, anything else is `SERVICE` with a fixed short `detail`. The cause, with its stack trace, is logged and never stored. Cut and size rules: [database](database.md#error-rules); `toJson` always returns valid JSON of at most 2,000 characters.
 
@@ -952,7 +956,7 @@ JUnit, Mockito and AssertJ, in the module of the class under test. API level cas
 | `UploadRepositoryImpl` | One replica wins a claim; a claimed row is skipped until the lease ends; no lookup without the account ID; same `id` under another account is not found |
 | Platform upload repositories | Each saves and reads only its own table; deleting an upload deletes its platform row |
 | `UploadWorker` | Each status runs the platform's step; a failing step leaves the row retryable; slot limit respected; one running step per account; knows no platform |
-| `InstagramUploader` | Create, check and publish calls with the caller's fields unchanged; `PUBLISHING` after a crash asks Instagram first and does not publish twice; ID found from the newest post when the container does not return it; `FAILED` when none is found; `4xx` fails at once; `5xx` retries with the delays |
+| `InstagramUploader` | Create, check and publish calls with the caller's fields unchanged; `PUBLISHING` after a crash asks Instagram first and does not publish twice; container `PUBLISHED` after a crash ends `PUBLISHED` with no `post_id`; `4xx` fails at once; `5xx` retries with the delays |
 | `YouTubeUploader` | Start without our two fields; one piece per step; resumes from the byte YouTube reports; finished upload answered again gives the same video; cover set only after `succeeded`; cover failure keeps `post_id` |
 | `LinkedInUploader` | Files listed and addresses saved; each part's ETag saved; restart sends only missing parts; waits for `AVAILABLE`; publish call never repeated; crash or timeout in `PUBLISHING` ends `FAILED` and nothing is sent again |
 | `FileSource` | Size from `Range: bytes=0-0` and from `Content-Length` when `Range` is ignored; exact byte range read; host that answers `200` to a range is read from the start and skipped; link without a size rejected; pre-signed link that refuses `HEAD` works |

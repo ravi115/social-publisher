@@ -186,7 +186,7 @@ Primary key (`account_id`, `upload_id`); foreign key to `upload` (`account_id`, 
 | `upload_id` | uuid | no | Primary key, part 2 |
 | `container_id` | varchar(64) | yes | Instagram's container for this post (the one that gets published). Saved the moment Instagram returns it. For a carousel it is the whole-post container |
 | `item_container_ids` | clob | yes | Carousel only: JSON list of the containers of the single pictures and videos, added and saved each time Instagram returns one. After a crash, only the missing items are created |
-| `media_id` | varchar(64) | yes | Instagram's ID of the published post, returned by the publish call. Empty until published. Used to read the post later |
+| `media_id` | varchar(64) | yes | Instagram's ID of the published post, returned by the publish call. Empty until published, and empty in the rare case where the server stopped just as Instagram published (the post is in the list call). Used to read the post later |
 | `permalink` | varchar(2048) | yes | The public link, for example `https://www.instagram.com/reel/...`. Read from Instagram with `media_id` right after publishing |
 
 ### youtube_upload
