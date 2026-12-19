@@ -258,20 +258,28 @@ A separate container ([Docker](docker.md)) serves the UI at `/` and passes `/soc
 
 # Platform operations
 
-**Status: design, for review.** Each platform has its **own** upload API under `/api/accounts/{id}/<platform>/...`. We do not build one common post format: Instagram, YouTube and LinkedIn take different fields and have different limits. We are a thin proxy:
+**Status: design, for review.** Each platform has its **own** API under `/api/accounts/{id}/<platform>/...`. We do not build one common post format: Instagram, YouTube and LinkedIn take different fields and have different limits. We are a thin proxy:
 
-- The request body is the **platform's own fields, unchanged**. We add nothing and rename nothing, so any option the platform supports works without a code change.
-- We check only what we need to call the platform: the account exists, belongs to this platform and is `CONNECTED`, the platform is enabled, and the field that names the file is present.
-- Everything else (file size, shape, caption length, quota, permissions) is decided by the platform. Its error is returned as it is, so the caller sees what to fix.
-- We do not host files. The caller sends public HTTPS links.
+- The request body is the **platform's own fields, unchanged**. The only fields we add are the links to files (`video_url`, `image_url`, ...), because the caller cannot send us a file. Any option the platform supports works without a code change.
+- We check only what we need to call the platform: the account exists, belongs to this platform and is `CONNECTED`, the platform is enabled, and the fields that name the files are present.
+- Everything else (file size, shape, text length, quota, permissions) is decided by the platform. Its error is returned as it is, so the caller sees what to fix.
+- We do not host files. The caller sends public HTTPS links. For Instagram the platform fetches the file itself. For YouTube and LinkedIn **we** read the file from the link and pass it on without storing it, so the link must answer `HEAD` and `Range` requests (an S3 pre-signed link does).
 - We do not check for duplicates. The same request sent twice is two posts, as on the platform itself.
 
+| Platform | Upload | Get | Change | Delete |
+|---|---|---|---|---|
+| Instagram | reel, image, story, carousel | yes | no (not allowed by Instagram) | no (not allowed with this login) |
+| YouTube | video or Short | yes | yes | yes |
+| LinkedIn | text, images, video, document, article, poll, reshare | yes (not confirmed, see below) | text only | yes |
+
 ## Uploads
-Every upload, on every platform, works the same way:
+An upload is a post that needs files or several calls. Every upload, on every platform, works the same way:
 
 1. The caller sends the platform's fields. We save them and return `202` with an `upload_id` at once.
-2. The server does the rest in the background and keeps the progress in the database ([architecture](architecture.md#instagram-operations)). A server restart does not lose it.
+2. The server does the rest in the background and keeps the progress in the database ([architecture](architecture.md#uploads)). A server restart does not lose it.
 3. The caller reads the status with the `upload_id` until it is `PUBLISHED` or `FAILED`.
+
+Get, change and delete are single calls to the platform. They are answered at once and do not create an upload.
 
 | Method | Path | Does |
 |---|---|---|
@@ -289,19 +297,27 @@ X-API-Key: <key>
   "platform": "INSTAGRAM",
   "post_type": "REEL",
   "status": "PUBLISHED",
-  "media_id": "18653741212011693",
+  "post_id": "18653741212011693",
   "permalink": "https://www.instagram.com/reel/DhHO196xgYV/",
   "error": null,
   "created_at": "2026-12-19T02:14:00Z",
   "updated_at": "2026-12-19T02:16:23Z"
 }
 ```
+`post_id` is the platform's own ID: the Instagram media ID, the YouTube video ID, the LinkedIn post URN. Use it in the get, change and delete calls of that platform.
+
+| `post_type` | |
+|---|---|
+| Instagram | `REEL`, `IMAGE`, `STORY`, `CAROUSEL` |
+| YouTube | `VIDEO` |
+| LinkedIn | `TEXT`, `IMAGE`, `VIDEO`, `DOCUMENT`, `ARTICLE`, `POLL`, `RESHARE` |
+
 | `status` | Meaning |
 |---|---|
-| `ACCEPTED` | Saved; the platform has not been told yet, or has just been |
-| `PROCESSING` | The platform is processing the files |
-| `PUBLISHING` | Being published now |
-| `PUBLISHED` | Done; `media_id` and `permalink` are set |
+| `ACCEPTED` | Saved; nothing has been sent to the platform yet, or has just been |
+| `PROCESSING` | The file is being sent to the platform, or the platform is processing it |
+| `PUBLISHING` | Being published now (Instagram and LinkedIn; YouTube does not use it) |
+| `PUBLISHED` | Done; `post_id` and `permalink` are set |
 | `FAILED` | Stopped; `error` says why |
 
 `404` if the upload does not exist for that account. Uploads older than 30 days are found too: they are moved to a history table and read from there ([database](database.md#upload_archive)).
@@ -311,9 +327,9 @@ X-API-Key: <key>
 GET /api/accounts/{id}/uploads?status=FAILED&page=0&size=50
 X-API-Key: <key>
 ```
-`status` and `post_type` are optional filters; `size` is at most 200. **Response** `200`
+`status`, `platform` and `post_type` are optional filters; `size` is at most 200. **Response** `200`
 ```json
-{ "items": [ { "upload_id": "...", "post_type": "REEL", "status": "PUBLISHED", "permalink": "...", "created_at": "..." } ], "page": 0, "size": 50, "total": 1 }
+{ "items": [ { "upload_id": "...", "platform": "YOUTUBE", "post_type": "VIDEO", "status": "PUBLISHED", "permalink": "...", "created_at": "..." } ], "page": 0, "size": 50, "total": 1 }
 ```
 Each item has the fields of the status call. It reads both the live and the history table, for the dashboard.
 
@@ -332,9 +348,26 @@ The platform's own error is kept and returned unchanged, so the caller knows wha
 ```
 `source` says who failed: `PLATFORM` (it refused), `NETWORK` (it did not answer) or `SERVICE` (our own failure). `detail` is the platform's own user-facing message for `PLATFORM`, and one short sentence for the others; a stack trace is never returned or stored. `platform_error` has the platform's main error fields. The whole error is at most 2,000 characters ([rules](database.md#error-rules)).
 
-**What is retried.** A timeout or a platform `5xx` is tried again, up to 5 times, a little later each time. A platform `4xx` (a bad file, a limit, a missing permission) is not: the upload is `FAILED` at once. An upload also fails when the platform's container expires (24 hours).
+**What is retried.** A timeout or a platform `5xx` is tried again, up to 5 times, a little later each time (not the call that makes a LinkedIn post: it may already exist, so that upload ends as `FAILED`, result unknown). A platform `4xx` (a bad file, a limit, a missing permission) is not: the upload is `FAILED` at once. An upload also fails when it has not finished within `app.uploads.max-age-hours` (24 by default; for Instagram this is when its container expires).
 
-**After a restart.** Each replica picks up unfinished uploads from the database and continues where they stopped. Publishing is never repeated: before publishing again, we ask the platform whether it already did.
+**After a restart.** Each replica picks up unfinished uploads from the database and continues where they stopped. A file send continues from the byte the platform has. A post is never made twice: before publishing again we ask the platform, and where the platform cannot be asked (LinkedIn) the upload is `FAILED` with `Result unknown: check the profile before posting again` instead of risking a second post ([LLD](lld.md#states-and-steps)).
+
+**Errors of every upload call**
+
+| Status | When |
+|---|---|
+| `400` | A field we check is missing or wrong; the account is not on this platform |
+| `401` | Missing or wrong `X-API-Key` |
+| `404` | Unknown account |
+| `409` | The account is not `CONNECTED` (expired or revoked); the user has to connect again |
+| `503` | The platform is disabled by the admin; `detail` is its message |
+
+Errors that happen while an upload runs are not returned by the `POST`; they appear on the status ([Failures](#failures)). The get, change and delete calls also return `502` when the platform did not answer, and a refusal comes back with the platform's own status and message.
+
+**Response of every upload call** `202`
+```json
+{ "upload_id": "5d0c6a2e-8f3b-4c19-9a47-1e2f3a4b5c6d", "status": "ACCEPTED" }
+```
 
 ## Instagram operations
 
@@ -346,14 +379,10 @@ Instagram posts a reel, an image, a story or a carousel. Each has different fiel
 | POST | `/api/accounts/{id}/instagram/images` | Post an image |
 | POST | `/api/accounts/{id}/instagram/stories` | Post a story (an image **or** a video) |
 | POST | `/api/accounts/{id}/instagram/carousels` | Post a carousel |
-| GET | `/api/accounts/{id}/instagram/posts/{media_id}` | Get a published post |
+| GET | `/api/accounts/{id}/instagram/posts/{post_id}` | Get a published post |
 
-Status: [Uploads](#uploads). There is no delete: Instagram does not allow it with this login ([instagram.md](instagram.md)). A story with text is not possible: stories take only an image or a video, so the text has to be in the picture.
+Status: [Uploads](#uploads). There is no delete and no change: Instagram does not allow them with this login ([instagram.md](instagram.md)). A story with text is not possible: stories take only an image or a video, so the text has to be in the picture.
 
-**Response of every upload call** `202`
-```json
-{ "upload_id": "5d0c6a2e-8f3b-4c19-9a47-1e2f3a4b5c6d", "status": "ACCEPTED" }
-```
 What the server does for each: create the container at Instagram (`media_type` is set by the path), check it until Instagram says it is ready, publish it once, read back the link. The field-by-field meaning is in [knowledgebase/curl/instagram.md](../knowledgebase/curl/instagram.md).
 
 ### Reel
@@ -411,20 +440,124 @@ Required: `items`, 2 to 20, each with exactly one of `image_url` or `video_url`.
 
 ### Get a post
 ```http
-GET /api/accounts/{id}/instagram/posts/{media_id}
+GET /api/accounts/{id}/instagram/posts/{post_id}
 ```
 **Response** `200`: `id`, `permalink`, `media_type`, `media_product_type`, `timestamp`, as Instagram returns them.
 
-### Errors of the calls above
-| Status | When |
-|---|---|
-| `400` | A field we check is missing or wrong; the account is not an Instagram account |
-| `401` | Missing or wrong `X-API-Key` |
-| `404` | Unknown account |
-| `409` | The account is not `CONNECTED` (expired or revoked); the user has to connect again |
-| `503` | Instagram is disabled by the admin; `detail` is its message |
-| `502` | (Get a post) Instagram did not answer; a refusal is returned with Instagram's own status and message |
+## YouTube operations
 
-Errors that happen while an upload runs are not returned by the `POST`; they appear on the status ([Failures](#failures)).
+A video and a Short are the same call: a video that is square or vertical and up to 3 minutes becomes a Short by itself; there is no flag. The field-by-field meaning is in [knowledgebase/curl/youtube.md](../knowledgebase/curl/youtube.md).
 
-**Later:** YouTube and LinkedIn get their own sections, in the same shape.
+| Method | Path | Does |
+|---|---|---|
+| POST | `/api/accounts/{id}/youtube/videos` | Upload a video (an upload, see [Uploads](#uploads)) |
+| GET | `/api/accounts/{id}/youtube/videos/{video_id}` | Get a video |
+| PUT | `/api/accounts/{id}/youtube/videos/{video_id}` | Change a video |
+| DELETE | `/api/accounts/{id}/youtube/videos/{video_id}` | Delete a video (permanent) |
+
+### Upload a video
+```http
+POST /api/accounts/{id}/youtube/videos?notifySubscribers=false
+X-API-Key: <key>
+Content-Type: application/json
+```
+```json
+{
+  "video_url": "https://.../binary-search.mp4",
+  "thumbnail_url": "https://.../cover.jpg",
+  "snippet": { "title": "Binary search", "description": "About the video", "tags": ["dsa"], "categoryId": "22" },
+  "status": { "privacyStatus": "private", "selfDeclaredMadeForKids": false }
+}
+```
+`video_url` and `thumbnail_url` are ours; everything else is YouTube's `videos.insert` body, unchanged (`snippet`, `status`, `recordingDetails`, `localizations`, ...). Required: `video_url`. Optional: `thumbnail_url` (the cover, set after YouTube has processed the video) and the query parameter `notifySubscribers`. Left-out `status.privacyStatus` means **public**, as at YouTube, so send it.
+
+The server asks YouTube for an upload address, sends the file in pieces (resuming from the byte YouTube has after any break), and when a cover was given waits for YouTube to process the video and sets it. `PUBLISHED` means the file has arrived and the video exists; YouTube may still be processing it. `post_id` is the video ID.
+
+### Get a video
+`GET` returns `200` with the video as YouTube returns it (`snippet`, `status`, `processingDetails`); `404` if YouTube has no such video.
+
+### Change a video
+```http
+PUT /api/accounts/{id}/youtube/videos/{video_id}
+```
+```json
+{ "snippet": { "title": "New title", "categoryId": "22", "description": "Send it again", "tags": ["dsa"] }, "status": { "privacyStatus": "public" } }
+```
+The body is the `videos.update` body without `id`; the video comes from the path. **Every part you send replaces the old part**: a `description` or `tags` left out of a sent `snippet` is emptied, and `snippet` always needs `title` and `categoryId`. So read the video first and send back what should stay. `publishAt` needs `privacyStatus` `private` in the same request. **Response** `200`: the video.
+
+### Delete a video
+`DELETE` returns `204`. It cannot be undone.
+
+## LinkedIn operations
+
+LinkedIn posts for the signed-in member. Each post type has different fields, so each gets its own call. The body is LinkedIn's `POST /rest/posts` body, unchanged, except that **we set `author`** (the account) and `lifecycleState` (`PUBLISHED`, the only value LinkedIn accepts) and **the links to files replace LinkedIn's image, video and document IDs**: we upload the file and put the ID in. The field-by-field meaning is in [knowledgebase/curl/linkedin.md](../knowledgebase/curl/linkedin.md).
+
+| Method | Path | Does |
+|---|---|---|
+| POST | `/api/accounts/{id}/linkedin/texts` | A text post |
+| POST | `/api/accounts/{id}/linkedin/images` | One image, or 2 to 20 |
+| POST | `/api/accounts/{id}/linkedin/videos` | A video |
+| POST | `/api/accounts/{id}/linkedin/documents` | A document (PDF, slides) |
+| POST | `/api/accounts/{id}/linkedin/articles` | A link with a card |
+| POST | `/api/accounts/{id}/linkedin/polls` | A poll |
+| POST | `/api/accounts/{id}/linkedin/reshares` | Share someone's post |
+| GET | `/api/accounts/{id}/linkedin/posts/{post_id}` | Get a post (not confirmed, see below) |
+| PUT | `/api/accounts/{id}/linkedin/posts/{post_id}` | Change the text of a post |
+| DELETE | `/api/accounts/{id}/linkedin/posts/{post_id}` | Delete a post |
+
+All the POST calls are uploads ([Uploads](#uploads)), also the ones without a file, so every platform answers in the same way. `post_id` is the post URN (`urn:li:share:123`); put it in the path URL-encoded.
+
+**Fields every POST takes** (all LinkedIn's): `commentary` (the text; see the escaping rule in the knowledgebase), `visibility`, `distribution`, `isReshareDisabledByAuthor`, `contentCallToActionLabel`, `contentLandingPage`. Not sent by the caller: `author`, `lifecycleState`. The examples below show only the fields of each type.
+
+### Text
+```json
+{ "commentary": "My post text", "visibility": "PUBLIC", "distribution": { "feedDistribution": "MAIN_FEED", "targetEntities": [], "thirdPartyDistributionChannels": [] } }
+```
+Required: `commentary`.
+
+### Images
+```json
+{ "commentary": "My caption", "visibility": "PUBLIC", "distribution": { "feedDistribution": "MAIN_FEED" },
+  "images": [ { "image_url": "https://.../1.jpg", "altText": "First" }, { "image_url": "https://.../2.jpg", "altText": "Second" } ] }
+```
+Required: `images`, 1 to 20, each with `image_url`. One image is sent as `content.media`, two or more as `content.multiImage`.
+
+### Video
+```json
+{ "commentary": "My caption", "visibility": "PUBLIC", "distribution": { "feedDistribution": "MAIN_FEED" },
+  "video_url": "https://.../v.mp4", "title": "Video title", "thumbnail_url": "https://.../cover.jpg", "captions_url": "https://.../v.srt" }
+```
+Required: `video_url`. Optional: `title`, `thumbnail_url` (the cover), `captions_url` (an SRT file, English). The server sends the video in parts, finishes the upload and waits for LinkedIn to process it before it posts.
+
+### Document
+```json
+{ "commentary": "Slides", "visibility": "PUBLIC", "distribution": { "feedDistribution": "MAIN_FEED" },
+  "document_url": "https://.../slides.pdf", "title": "Quarterly slides" }
+```
+Required: `document_url`, `title`.
+
+### Article (link)
+```json
+{ "commentary": "Worth a read", "visibility": "PUBLIC", "distribution": { "feedDistribution": "MAIN_FEED" },
+  "article": { "source": "https://example.com/post", "title": "Post title", "description": "Short summary", "thumbnail_url": "https://.../card.jpg" } }
+```
+Required: `article.source`. LinkedIn does not read the page: title, description and picture are what you send.
+
+### Poll
+```json
+{ "commentary": "Vote", "visibility": "PUBLIC", "distribution": { "feedDistribution": "MAIN_FEED" },
+  "poll": { "question": "Which colour?", "options": [ { "text": "Red" }, { "text": "Blue" } ], "settings": { "duration": "THREE_DAYS" } } }
+```
+Required: `poll`. A poll cannot be edited later.
+
+### Reshare
+```json
+{ "commentary": "Good point", "visibility": "PUBLIC", "distribution": { "feedDistribution": "MAIN_FEED" },
+  "reshareContext": { "parent": "urn:li:share:123" } }
+```
+Required: `reshareContext.parent`.
+
+### Get, change, delete
+- **Get** returns `200` with the post as LinkedIn returns it. **Not confirmed for us:** reading posts needs `r_member_social`, which LinkedIn gives only to approved apps. If LinkedIn refuses, its refusal is returned.
+- **Change** `PUT` takes `{ "commentary": "New text" }` and may also take `contentCallToActionLabel` and `contentLandingPage`; nothing else can be changed, and a poll cannot. **Response** `204`.
+- **Delete** returns `204`, also when the post is already gone.

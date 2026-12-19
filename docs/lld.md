@@ -1,6 +1,6 @@
 # Low level design
 
-**Status: built, except the Instagram operations section (design, for review).**
+**Status: built, except the Uploads section (design, for review).**
 
 In the class diagrams `-` is private, `+` is public, `#` is protected, `$` is static and `Map` is String to String.
 
@@ -487,12 +487,14 @@ sequenceDiagram
 
 Payloads: [knowledgebase](../knowledgebase/curl/). Renewing tokens is part of publishing, which uses them.
 
-## Instagram operations
+## Uploads
 
-**Status: design, for review.** Contract: [api](api.md#platform-operations). Table: [database](database.md#instagram-operations). Flow and pools: [architecture](architecture.md#instagram-operations).
+**Status: design, for review.** Contract: [api](api.md#platform-operations). Tables: [database](database.md#uploads). Flow and pools: [architecture](architecture.md#uploads).
+
+Naming: an interface has the plain name and its implementation is `...Impl`, or is named after the platform (`InstagramUploader` implements `PlatformUploader`). Controllers convert and call a service; no logic.
 
 ### Controllers and services
-`InstagramController` implements the generated `InstagramApi`, `UploadController` the generated `UploadApi`. They convert and call the service; no logic.
+`InstagramController`, `YouTubeController` and `LinkedInController` implement the generated `InstagramApi`, `YouTubeApi` and `LinkedInApi`; `UploadController` implements `UploadApi`.
 
 ```mermaid
 classDiagram
@@ -503,22 +505,48 @@ classDiagram
     +postImage(UUID id, JsonNode body) ResponseEntity
     +postStory(UUID id, JsonNode body) ResponseEntity
     +postCarousel(UUID id, JsonNode body) ResponseEntity
-    +getPost(UUID id, String mediaId) ResponseEntity
+    +getPost(UUID id, String postId) ResponseEntity
+  }
+  class YouTubeController {
+    -UploadService uploads
+    -YouTubePostService posts
+    +postVideo(UUID id, Boolean notifySubscribers, JsonNode body) ResponseEntity
+    +getVideo(UUID id, String videoId) ResponseEntity
+    +changeVideo(UUID id, String videoId, JsonNode body) ResponseEntity
+    +deleteVideo(UUID id, String videoId) ResponseEntity
+  }
+  class LinkedInController {
+    -UploadService uploads
+    -LinkedInPostService posts
+    +postText(UUID id, JsonNode body) ResponseEntity
+    +postImages(UUID id, JsonNode body) ResponseEntity
+    +postVideo(UUID id, JsonNode body) ResponseEntity
+    +postDocument(UUID id, JsonNode body) ResponseEntity
+    +postArticle(UUID id, JsonNode body) ResponseEntity
+    +postPoll(UUID id, JsonNode body) ResponseEntity
+    +postReshare(UUID id, JsonNode body) ResponseEntity
+    +getPost(UUID id, String postId) ResponseEntity
+    +changePost(UUID id, String postId, JsonNode body) ResponseEntity
+    +deletePost(UUID id, String postId) ResponseEntity
   }
   class UploadController {
     -UploadService uploads
     +getUpload(UUID id, UUID uploadId) ResponseEntity
+    +listUploads(UUID id, UploadFilter filter, Pageable page) ResponseEntity
   }
   class UploadService {
     <<interface>>
-    +accept(UUID accountId, PostType type, JsonNode request) Upload
-    +get(UUID accountId, UUID uploadId) Upload
+    +accept(UUID accountId, PlatformType platform, PostType type, JsonNode request) Upload
+    +get(UUID accountId, UUID uploadId) UploadView
+    +list(UUID accountId, UploadFilter filter, Pageable page) Page~UploadView~
   }
   class UploadServiceImpl {
     -AccountRepository accounts
     -PlatformRepository platforms
     -UploadRepository uploads
-    -List~RequestValidator~ validators
+    -UploadArchiveRepository archive
+    -Map~PlatformType,RequestValidator~ validators
+    -Map~PlatformType,PlatformUploader~ uploaders
   }
   class RequestValidator {
     <<interface>>
@@ -526,21 +554,75 @@ classDiagram
     +validate(PostType type, JsonNode request) void
   }
   class InstagramRequestValidator
+  class YouTubeRequestValidator
+  class LinkedInRequestValidator
   class InstagramPostService {
     <<interface>>
-    +get(UUID accountId, String mediaId) JsonNode
+    +get(UUID accountId, String postId) JsonNode
   }
+  class YouTubePostService {
+    <<interface>>
+    +get(UUID accountId, String videoId) JsonNode
+    +change(UUID accountId, String videoId, JsonNode body) JsonNode
+    +delete(UUID accountId, String videoId) void
+  }
+  class LinkedInPostService {
+    <<interface>>
+    +get(UUID accountId, String postId) JsonNode
+    +change(UUID accountId, String postId, JsonNode body) void
+    +delete(UUID accountId, String postId) void
+  }
+  InstagramController --> UploadService
+  YouTubeController --> UploadService
+  LinkedInController --> UploadService
+  UploadController --> UploadService
+  InstagramController --> InstagramPostService
+  YouTubeController --> YouTubePostService
+  LinkedInController --> LinkedInPostService
+  UploadService <|.. UploadServiceImpl
+  UploadServiceImpl --> RequestValidator
+  RequestValidator <|.. InstagramRequestValidator
+  RequestValidator <|.. YouTubeRequestValidator
+  RequestValidator <|.. LinkedInRequestValidator
+```
+
+`accept` checks that the account exists, belongs to the platform in the path, is `CONNECTED`, and that the platform is enabled; then that platform's `RequestValidator` checks the fields that name files and the required field of the type. It saves the row as `ACCEPTED` with `next_run_at` = now and returns. It sends nothing to the platform. `get` reads `upload`, then `upload_archive`; for a live row it asks the platform's `PlatformUploader.result` for `post_id` and `permalink`.
+
+The `...PostService` classes are single calls to the platform with the account's token (`InstagramPublisher.media`, `YouTubePublisher.video`, `update`, `delete`, `LinkedInPublisher.post`, `changePost`, `deletePost`). They create no upload row. `YouTubePostService.change` sets `id` from the path and `part` from the parts present in the body.
+
+### The data
+```mermaid
+classDiagram
   class Upload {
     UUID accountId
     UUID id
     PlatformType platform
     PostType postType
+    JsonNode request
     UploadStatus status
-    String mediaId
-    String permalink
     UploadError error
+    int attempts
+    Instant nextRunAt
+    Instant claimedUntil
+    Instant expiresAt
     Instant createdAt
     Instant updatedAt
+  }
+  class UploadView {
+    Upload upload
+    UploadResult result
+  }
+  class UploadResult {
+    String postId
+    String permalink
+  }
+  class UploadStatus {
+    <<enumeration>>
+    ACCEPTED
+    PROCESSING
+    PUBLISHING
+    PUBLISHED
+    FAILED
   }
   class UploadError {
     ErrorSource source
@@ -556,33 +638,59 @@ classDiagram
     NETWORK
     SERVICE
   }
-  class UploadStatus {
-    <<enumeration>>
-    ACCEPTED
-    PROCESSING
-    PUBLISHING
-    PUBLISHED
-    FAILED
+  class PlatformUploadData {
+    <<interface>>
+    +accountId() UUID
+    +uploadId() UUID
+    +postId() String
+    +permalink() String
   }
-  InstagramController --> UploadService
-  InstagramController --> InstagramPostService
-  UploadController --> UploadService
-  UploadService <|.. UploadServiceImpl
-  UploadServiceImpl --> RequestValidator
-  RequestValidator <|.. InstagramRequestValidator
-  UploadService ..> Upload
+  class InstagramUploadData {
+    String containerId
+    List itemContainerIds
+    String mediaId
+    String permalink
+  }
+  class YouTubeUploadData {
+    UploadStep step
+    String uploadUri
+    long fileSize
+    String videoId
+    String permalink
+  }
+  class LinkedInUploadData {
+    UploadStep step
+    List~UploadFile~ files
+    String postUrn
+    String permalink
+  }
+  class UploadFile {
+    String kind
+    String url
+    String urn
+    String uploadUrl
+    long size
+    List~Part~ parts
+    boolean done
+  }
+  UploadView --> Upload
+  UploadView --> UploadResult
   Upload --> UploadStatus
   Upload --> UploadError
   UploadError --> ErrorSource
+  PlatformUploadData <|.. InstagramUploadData
+  PlatformUploadData <|.. YouTubeUploadData
+  PlatformUploadData <|.. LinkedInUploadData
+  LinkedInUploadData --> UploadFile
 ```
 
-`accept` checks that the account exists, belongs to the platform in the path, is `CONNECTED`, and that the platform is enabled; then `RequestValidator` checks the required field of that type (`video_url`, `image_url`, one of the two for a story, `items` for a carousel). It saves the row as `ACCEPTED` with `next_run_at` = now and returns. It sends nothing to the platform. Another platform adds its own `RequestValidator` and `PlatformUploader`.
+`Upload` is the whole `upload` row as a plain object. It is what a `PlatformUploader` is given. `PlatformUploadData` is one row of a platform table; `postId()` is `mediaId`, `videoId` or `postUrn`.
 
 ### Database layer
 ```mermaid
 classDiagram
   class UploadRepository {
-    -UploadJpaRepository jpa
+    <<interface>>
     +save(Upload upload) Upload
     +find(UUID accountId, UUID uploadId) Optional~Upload~
     +claimDue(int limit, Instant now, Duration lease) List~UploadKey~
@@ -591,18 +699,29 @@ classDiagram
     +deleteByAccount(UUID accountId) void
     +list(UUID accountId, UploadFilter filter, Pageable page) Page~Upload~
   }
+  class UploadRepositoryImpl {
+    -UploadJpaRepository jpa
+  }
+  class UploadArchiveRepository {
+    <<interface>>
+    +moveFinishedBefore(Instant cutoff, int batch) int
+    +find(UUID accountId, UUID uploadId) Optional~ArchivedUpload~
+    +list(UUID accountId, UploadFilter filter, Pageable page) Page~ArchivedUpload~
+    +deleteByAccount(UUID accountId) void
+  }
+  class UploadArchiveRepositoryImpl
   class UploadArchiver {
-    -UploadRepository uploads
     -UploadArchiveRepository archive
     +archive() void
   }
-  class UploadArchiveRepository {
-    +moveFinishedBefore(Instant cutoff, int batch) int
-    +find(UUID accountId, UUID uploadId) Optional~Upload~
-    +list(UUID accountId, UploadFilter filter, Pageable page) Page~Upload~
-    +deleteByAccount(UUID accountId) void
+  class PlatformUploadRepository~T~ {
+    <<interface>>
+    +find(UUID accountId, UUID uploadId) Optional~T~
+    +save(T data) T
   }
-  UploadArchiver --> UploadArchiveRepository
+  class InstagramUploadRepository
+  class YouTubeUploadRepository
+  class LinkedInUploadRepository
   class UploadJpaRepository {
     <<interface>>
     +findDue(Instant now, Pageable page) List~UploadEntity~
@@ -610,13 +729,10 @@ classDiagram
   }
   class UploadEntity {
     -UploadKey key
+    -PlatformType platform
     -PostType postType
     -String request
     -UploadStatus status
-    -String containerId
-    -String itemContainerIds
-    -String mediaId
-    -String permalink
     -String error
     -int attempts
     -Instant nextRunAt
@@ -629,19 +745,26 @@ classDiagram
     UUID accountId
     UUID id
   }
-  UploadRepository --> UploadJpaRepository
+  UploadRepository <|.. UploadRepositoryImpl
+  UploadRepositoryImpl --> UploadJpaRepository
   UploadJpaRepository --> UploadEntity
   UploadEntity --> UploadKey
+  UploadArchiveRepository <|.. UploadArchiveRepositoryImpl
+  UploadArchiver --> UploadArchiveRepository
+  PlatformUploadRepository <|.. InstagramUploadRepository
+  PlatformUploadRepository <|.. YouTubeUploadRepository
+  PlatformUploadRepository <|.. LinkedInUploadRepository
 ```
 
+- `UploadRepositoryImpl` is the database operations on the `upload` table. Each platform repository does the same for its own table, with its own entity and JPA repository (`InstagramUploadEntity`, `YouTubeUploadEntity`, `LinkedInUploadEntity`); a platform repository never reads another platform's table.
 - `UploadKey` is the composite primary key (`account_id`, `id`). Every method takes the account ID; there is no lookup by `id` alone.
 - `claim` is one `UPDATE ... SET claimed_until = :until WHERE account_id = :a AND id = :id AND (claimed_until IS NULL OR claimed_until < :now)`. It returns `1` for the one replica that got the row and `0` for the others. It works the same on H2, PostgreSQL and MySQL.
 - `claimDue` takes rows with `next_run_at <= now` and a status that is not `PUBLISHED` or `FAILED`, skips an account that already has a claimed row, and claims them one by one.
-- `update` writes the result of a step (status, ids, `next_run_at`, `attempts`, `error`) and clears `claimed_until`, in one short transaction.
+- `update` writes the result of a step (status, `next_run_at`, `attempts`, `error`) and clears `claimed_until`, in one short transaction.
 
-`UploadArchiver.archive()` is `@Scheduled(cron = "${app.uploads.archive-cron}")`. It calls `moveFinishedBefore(now - keep-days, 500)` until it returns `0`. `moveFinishedBefore` copies a batch of `PUBLISHED` or `FAILED` rows to `upload_archive` and deletes them from `upload` in one transaction; a primary key clash means another replica did it, and the transaction is rolled back. `UploadService.get` and `list` read `upload` first, then `upload_archive`.
+`UploadArchiver.archive()` is `@Scheduled(cron = "${app.uploads.archive-cron}")`. It calls `moveFinishedBefore(now - keep-days, 500)` until it returns `0`. `moveFinishedBefore` copies a batch of `PUBLISHED` or `FAILED` rows to `upload_archive`, taking `post_id` and `permalink` from the platform's table, and deletes them from `upload` (the platform rows go with them) in one transaction; a primary key clash means another replica did it, and the transaction is rolled back.
 
-### Worker
+### Worker and uploaders
 ```mermaid
 classDiagram
   class UploadWorker {
@@ -657,13 +780,24 @@ classDiagram
     <<interface>>
     +platform() PlatformType
     +step(Upload upload, TokenSet tokens) StepResult
+    +result(Upload upload) Optional~UploadResult~
   }
   class InstagramUploader {
-    -PlatformClientFactory clients
+    -InstagramUploadRepository data
+    -InstagramPublisher client
+  }
+  class YouTubeUploader {
+    -YouTubeUploadRepository data
+    -YouTubePublisher client
+    -FileSource files
+  }
+  class LinkedInUploader {
+    -LinkedInUploadRepository data
+    -LinkedInPublisher client
+    -FileSource files
   }
   class StepResult {
     UploadStatus status
-    UploadChange change
     Duration nextIn
   }
   class InstagramPublisher {
@@ -673,43 +807,103 @@ classDiagram
     +publish(String igUserId, String containerId, TokenSet tokens) String
     +media(String mediaId, TokenSet tokens) JsonNode
   }
+  class YouTubePublisher {
+    <<interface>>
+    +start(JsonNode body, long size, String type, boolean notify, TokenSet tokens) String
+    +received(String uploadUri, long size, TokenSet tokens) ResumeState
+    +send(String uploadUri, InputStream bytes, long first, long last, long size, TokenSet tokens) ResumeState
+    +setCover(String videoId, InputStream image, String type, TokenSet tokens) void
+    +video(String videoId, TokenSet tokens) JsonNode
+    +update(String videoId, JsonNode body, TokenSet tokens) JsonNode
+    +delete(String videoId, TokenSet tokens) void
+  }
+  class LinkedInPublisher {
+    <<interface>>
+    +initImage(String owner, TokenSet tokens) FileTarget
+    +initDocument(String owner, TokenSet tokens) FileTarget
+    +initVideo(String owner, long size, boolean cover, boolean captions, TokenSet tokens) VideoTarget
+    +put(String uploadUrl, InputStream bytes, long length, TokenSet tokens) String
+    +finishVideo(String urn, String token, List etags, TokenSet tokens) void
+    +fileStatus(String urn, TokenSet tokens) String
+    +createPost(JsonNode body, TokenSet tokens) String
+    +post(String urn, TokenSet tokens) JsonNode
+    +changePost(String urn, JsonNode patch, TokenSet tokens) void
+    +deletePost(String urn, TokenSet tokens) void
+  }
+  class FileSource {
+    +size(String url) long
+    +type(String url) String
+    +open(String url, long first, long last) InputStream
+  }
   UploadWorker --> PlatformUploader
   PlatformUploader <|.. InstagramUploader
-  InstagramUploader ..> InstagramPublisher
-  InstagramPublisher <|.. InstagramClient
+  PlatformUploader <|.. YouTubeUploader
+  PlatformUploader <|.. LinkedInUploader
   PlatformUploader ..> StepResult
+  InstagramUploader ..> InstagramPublisher
+  YouTubeUploader ..> YouTubePublisher
+  LinkedInUploader ..> LinkedInPublisher
+  YouTubeUploader ..> FileSource
+  LinkedInUploader ..> FileSource
+  InstagramPublisher <|.. InstagramClient
+  YouTubePublisher <|.. YouTubeClient
+  LinkedInPublisher <|.. LinkedInClient
 ```
 
 - `sweep()` is `@Scheduled` (every `app.uploads.poll-seconds`, default 5). It claims due rows and starts `run` for each on a virtual thread, if a slot is free (`app.uploads.max-concurrent`, default 50).
-- `run` reads the row and the account's token, calls `step` once, and saves the result. It holds no database connection while `step` calls the platform.
-- `InstagramClient` gets the four `InstagramPublisher` methods. They send the caller's fields unchanged, add `media_type`, and use the shared `RestClient`.
+- `run` reads the `Upload` and the account's token, calls the platform's `step(upload, tokens)` once, and saves the `StepResult` on `upload`. It holds no database connection while `step` calls the platform. The worker knows nothing about any platform.
+- A `step` saves its own platform row **before** it returns, the moment a platform call gives it something worth keeping (a container, an upload address, a part's ETag, the post ID). The `upload` row is saved after. A crash between the two leaves the platform row ahead, and the next step reads it first, so nothing is repeated that was already done.
+- `InstagramClient`, `YouTubeClient` and `LinkedInClient` implement the `...Publisher` interfaces on the shared `RestClient` ([platform clients](#platform-clients)). They send the caller's fields unchanged, add only what the platform needs (`media_type`, `author`, `lifecycleState`), and turn a platform error into `PlatformCallException`.
+- `FileSource` reads the caller's link with `HEAD` for the size and type and with `Range` for the bytes. It is the only way a file enters the service, and it never holds more than one piece.
 
 ### States and steps
 ```mermaid
 stateDiagram-v2
   [*] --> ACCEPTED: POST saved
-  ACCEPTED --> PROCESSING: container created, id saved
-  PROCESSING --> PROCESSING: IN_PROGRESS, look again later
-  PROCESSING --> PUBLISHING: FINISHED
-  PUBLISHING --> PUBLISHED: media id and link saved
+  ACCEPTED --> PROCESSING: platform has the upload, IDs saved
+  PROCESSING --> PROCESSING: file piece sent, or platform still working
+  PROCESSING --> PUBLISHING: files ready (Instagram, LinkedIn)
+  PROCESSING --> PUBLISHED: last byte arrived (YouTube, no cover)
+  PUBLISHING --> PUBLISHED: post ID and link saved
   ACCEPTED --> FAILED: platform 4xx
-  PROCESSING --> FAILED: ERROR, EXPIRED or 24 hours passed
-  PUBLISHING --> FAILED: platform 4xx
+  PROCESSING --> FAILED: platform error, or older than max-age
+  PUBLISHING --> FAILED: platform 4xx, or result unknown
   PUBLISHED --> [*]
   FAILED --> [*]
 ```
 
-What one step does, and what recovery does when it finds the row in that status:
+Every step reads the platform's row first and does what is next. A timeout or `5xx` sets `attempts + 1` and `next_run_at` a little later (10 s, then 30 s, 90 s, 4.5 min, 13.5 min); the sixth failure is `FAILED`. A `4xx` is `FAILED` at once with the platform's error. The one exception is LinkedIn's publish call, which is never repeated (below).
 
+#### Instagram
 | Status | Step | If the server died during it |
 |---|---|---|
 | `ACCEPTED` | Create the container (carousel: each missing item, then the whole post). Save its ID. Next: `PROCESSING` | Create again. At worst one unused container, which Instagram drops after 24 hours |
 | `PROCESSING` | `GET` the container's `status_code`. `FINISHED`: next `PUBLISHING`. `IN_PROGRESS`: look again in `app.uploads.check-seconds` (default 10). `ERROR` or `EXPIRED`: `FAILED` | Nothing is lost; the check just runs again |
-| `PUBLISHING` | Save the status first, then call `media_publish`, then read the link, save `PUBLISHED` | Ask Instagram for the container's `status_code` first. `PUBLISHED`: do not publish; save the result. Anything else: publish |
-
-Publishing is the only step that must not run twice, and it is the only one that checks first. A timeout or `5xx` sets `attempts + 1` and `next_run_at` a little later (10 s, then 30 s, 90 s, 4.5 min, 13.5 min); the sixth failure is `FAILED`. A `4xx` is `FAILED` at once with the platform's error.
+| `PUBLISHING` | Save the status first, then call `media_publish`, read the link, save `media_id` and `permalink`, `PUBLISHED` | Ask Instagram for the container's `status_code` first. `PUBLISHED`: do not publish; save the result. Anything else: publish |
 
 **Open point:** after a crash between Instagram publishing and our saving the result, the container's `status_code` says `PUBLISHED` but not the post ID. Meta's pages do not say whether the container returns it. To be checked before code: if not, the post is found in the account's recent posts by its container.
+
+#### YouTube
+The file moves in pieces of at most `app.uploads.chunk-mb` (a multiple of 256 KB, as YouTube requires), one piece per step, so a step ends inside its lease.
+
+| Status, `step` | Step | If the server died during it |
+|---|---|---|
+| `ACCEPTED` | `HEAD` the source for size and type. Start the upload at YouTube with the caller's fields (without `video_url`, `thumbnail_url`). Save `upload_uri` and `file_size`. Next: `PROCESSING`, `SEND` | Start again. A started upload that is never filled makes no video |
+| `PROCESSING`, `SEND` | Ask YouTube how many bytes it has. Read the next piece from the source and send it. After the last piece YouTube answers with the video: save `video_id` and `permalink`. No cover asked: `PUBLISHED`. Cover asked: step `PROCESSING` | Ask again and send from the byte YouTube has. A piece sent twice is the same bytes at the same place. If the file had already arrived, YouTube answers with the same video again |
+| `PROCESSING`, `PROCESSING` | `GET` the video. `processingStatus` `succeeded`: step `COVER`. `failed`, `terminated`, or `uploadStatus` `failed` or `rejected`: `FAILED` with the reason. Else look again in `check-seconds` | Nothing is lost |
+| `PROCESSING`, `COVER` | Read the cover from `thumbnail_url`, set it at YouTube. `PUBLISHED` | Set it again; the same picture replaces itself |
+
+If the cover fails, the upload is `FAILED` but `post_id` is still set: the video exists and the caller can see it.
+
+#### LinkedIn
+| Status, `step` | Step | If the server died during it |
+|---|---|---|
+| `ACCEPTED` | From the request, list the files the post needs and ask LinkedIn for an upload address for each one that has none. Save `files`. Next: `PROCESSING`, `FILES`. No files (text, poll, reshare): straight to `PUBLISHING` | Ask again for the ones not saved; an address that is never used is harmless |
+| `PROCESSING`, `FILES` | Send the next file that is not `done` (an image or document in one request, a video in parts of at most `chunk-mb`, saving each part's ETag). After the last part of a video: finish the upload, send the cover and captions. Next: `WAIT` for a video, otherwise `PUBLISHING` | Send again from the first part not saved: the same bytes to the same address are harmless |
+| `PROCESSING`, `WAIT` | `GET` the video. `AVAILABLE`: `PUBLISHING`. `PROCESSING_FAILED`: `FAILED`. Else look again in `check-seconds` | Nothing is lost |
+| `PUBLISHING` | Save the status first, then `POST /rest/posts` (author and `lifecycleState` added, file URNs put in `content`). Save `post_urn` from `x-restli-id` and `permalink`. `PUBLISHED` | **LinkedIn cannot be asked** whether the post exists (reading posts needs a permission we do not have). The upload is `FAILED` with `SERVICE`, `Result unknown: check the profile before posting again` |
+
+The publish call is not repeated on a timeout or `5xx` either: the post may exist, and LinkedIn would make a second one. Those also end as `FAILED` with the same message.
 
 **Errors.** `UploadError.of` turns what a step caught into the stored error: a platform refusal (`PlatformCallException`) is `PLATFORM`, a timeout or connection failure is `NETWORK`, anything else is `SERVICE` with a fixed short `detail`. The cause, with its stack trace, is logged and never stored. Cut and size rules: [database](database.md#error-rules); `toJson` always returns valid JSON of at most 2,000 characters.
 
@@ -717,20 +911,22 @@ Publishing is the only step that must not run twice, and it is the only one that
 | Key | Default | Does |
 |---|---|---|
 | `app.uploads.poll-seconds` | 5 | How often a replica looks for due uploads |
-| `app.uploads.check-seconds` | 10 | Wait between checks of a processing container |
+| `app.uploads.check-seconds` | 10 | Wait between checks of something the platform is processing |
 | `app.uploads.max-concurrent` | 50 | Steps running at once on one replica |
-| `app.uploads.lease-seconds` | 120 | How long a claimed row stays held if the replica dies |
+| `app.uploads.lease-seconds` | 120 | How long a claimed row stays held if the replica dies. A step must end inside it |
+| `app.uploads.chunk-mb` | 32 | Most file bytes one step sends (YouTube and LinkedIn). At 120 s, it needs about 0.3 MB/s |
+| `app.uploads.max-age-hours` | 24 | An upload not finished by then is `FAILED` |
 | `app.uploads.keep-days` | 30 | Finished uploads older than this are moved to `upload_archive` |
 | `app.uploads.archive-cron` | `0 0 3 * * *` | When the move runs (daily, 03:00) |
 | `spring.datasource.hikari.maximum-pool-size` | 10 | The one database pool |
 
-Meta's guide suggests checking a container once a minute; 10 seconds worked in the test on 2026-12-19, and the value is configurable.
+Meta's guide suggests checking a container once a minute; 10 seconds worked in the test on 2026-12-19, and the value is configurable. If a lease ends while a step is still sending, a second replica may repeat that piece; for YouTube and LinkedIn that is the same bytes to the same place, so it does no harm.
 
 ### Threads and pools
 - **Java 25, Spring Boot 4.2.0, Tomcat 11** (WAR in `tomcat:11.0-jre25-temurin`). `application.yml` already has `spring.threads.virtual.enabled: true`: Spring's executors and scheduler use virtual threads, also in a WAR. Tomcat's own request threads are not changed by it (that would be `useVirtualThreads` on the Tomcat executor in `server.xml`); uploads do not run on them.
 - Java 24 and later no longer pin a virtual thread inside `synchronized` code, so a blocking platform call is cheap.
 - **One `DataSource`** (HikariCP) for every table. Virtual threads can outnumber its connections, so steps keep transactions short and take no connection while a platform call runs.
-- **One shared `RestClient`** (in `PlatformClientFactory`) for every platform call.
+- **One shared `RestClient`** (in `PlatformClientFactory`) for every platform call and file read.
 
 **Library check.** `db-scheduler` 17.3.0 has a Spring Boot 4 starter (Java 17+), but its database list does not include H2, our default, and it would add a second table beside `upload`. So the design above keeps the schedule in `upload` itself (`next_run_at`, `claimed_until`), which works on H2, PostgreSQL and MySQL alike. If H2 stops being the default, `db-scheduler` could replace `claimDue` and `sweep`.
 
@@ -753,10 +949,17 @@ JUnit, Mockito and AssertJ, in the module of the class under test. API level cas
 | `Account` | `EXPIRED` only when expired with no refresh token |
 | `ApiErrors` | Each exception to its status; `500` has the fixed message and no internal detail |
 | Log masking | Tokens, secrets and codes never appear in a log line |
-| `UploadServiceImpl` | Unknown account; account of another platform; not `CONNECTED`; platform disabled; row saved `ACCEPTED` and nothing sent |
+| `UploadServiceImpl` | Unknown account; account of another platform; not `CONNECTED`; platform disabled; row saved `ACCEPTED` and nothing sent; `get` finds live and archived uploads and adds `post_id` and `permalink` |
 | `InstagramRequestValidator` | Required field per type; story with neither or both of image and video; carousel with 1 or 21 items |
-| `UploadRepository` | One replica wins a claim; a claimed row is skipped until the lease ends; no lookup without the account ID; same `id` under another account is not found |
-| `UploadWorker` | Each status runs its step; a failing step leaves the row retryable; slot limit respected; one running step per account |
+| `YouTubeRequestValidator` | `video_url` required; `video_url` and `thumbnail_url` must be HTTPS; privacy left out is allowed |
+| `LinkedInRequestValidator` | Required field per type (`commentary`, `images` 1 to 20, `video_url`, `document_url` with `title`, `article.source`, `poll`, `reshareContext.parent`); every file link HTTPS |
+| `UploadRepositoryImpl` | One replica wins a claim; a claimed row is skipped until the lease ends; no lookup without the account ID; same `id` under another account is not found |
+| Platform upload repositories | Each saves and reads only its own table; deleting an upload deletes its platform row |
+| `UploadWorker` | Each status runs the platform's step; a failing step leaves the row retryable; slot limit respected; one running step per account; knows no platform |
 | `InstagramUploader` | Create, check and publish calls with the caller's fields unchanged; `PUBLISHING` after a crash asks Instagram first and does not publish twice; `4xx` fails at once; `5xx` retries with the delays |
-| `UploadArchiver` | Only `PUBLISHED` and `FAILED` rows older than `keep-days` move; unfinished rows stay; copy and delete in one transaction; a second replica running at once creates no duplicate; `get` and `list` find archived uploads |
+| `YouTubeUploader` | Start without our two fields; one piece per step; resumes from the byte YouTube reports; finished upload answered again gives the same video; cover set only after `succeeded`; cover failure keeps `post_id` |
+| `LinkedInUploader` | Files listed and addresses saved; each part's ETag saved; restart sends only missing parts; waits for `AVAILABLE`; publish call never repeated; crash in `PUBLISHING` ends `FAILED` with the result-unknown message |
+| `FileSource` | Size and type from `HEAD`; exact byte range read; link without `Range` support rejected |
+| `...PostService` | Get, change and delete call the right platform call with the account's token; change sets the ID from the path; no upload row created |
+| `UploadArchiver` | Only `PUBLISHED` and `FAILED` rows older than `keep-days` move, with `post_id` and `permalink` from the platform table; unfinished rows stay; copy and delete in one transaction; a second replica running at once creates no duplicate; `get` and `list` find archived uploads |
 | `UploadError` | Platform, network and service failures get the right `source`; no stack trace or exception text in any `detail`; `detail` cut at 500 and platform texts at 300; unknown platform fields and non-JSON replies dropped; output is valid JSON of at most 2,000 characters, even for a huge reply |
