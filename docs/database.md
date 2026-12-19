@@ -149,10 +149,10 @@ One row per upload request. It is the only record of what was asked and how far 
 | `post_type` | varchar(16) | no | `REEL`, `IMAGE`, `STORY`, `CAROUSEL` |
 | `request` | clob | no | The caller's JSON body, unchanged |
 | `status` | varchar(16) | no | `ACCEPTED`, `PROCESSING`, `PUBLISHING`, `PUBLISHED`, `FAILED` |
-| `container_id` | varchar(64) | yes | Instagram's container; for a carousel, the whole-post container |
-| `item_container_ids` | clob | yes | Carousel only: JSON list of the item containers created so far |
-| `media_id` | varchar(64) | yes | Set when published |
-| `permalink` | varchar(2048) | yes | Set when published |
+| `container_id` | varchar(64) | yes | Instagram's container for this post (the one that gets published). Saved the moment Instagram returns it. For a carousel it is the whole-post container |
+| `item_container_ids` | clob | yes | Carousel only: JSON list of the containers of the single pictures and videos, added and saved each time Instagram returns one. After a crash, only the missing items are created |
+| `media_id` | varchar(64) | yes | Instagram's ID of the published post; what the publish call returns. Empty until published. Used to read the post later |
+| `permalink` | varchar(2048) | yes | The public link to the post, for example `https://www.instagram.com/reel/...`. Read from Instagram with `media_id` right after publishing |
 | `error` | clob | yes | JSON: `status`, `detail` and the platform's own error object |
 | `attempts` | int | no | Failed tries of the current step; `0` otherwise |
 | `next_run_at` | timestamp | no | When a worker should look at it next |
