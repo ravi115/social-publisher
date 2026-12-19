@@ -86,6 +86,13 @@ remove_replicas() {
 cleanup() {
   local rc=$?
   trap - EXIT
+  if [ $rc -ne 0 ]; then
+    # Keep what the replicas logged: the app never logs a token or a signed link.
+    mkdir -p api-test/build/qa-logs
+    for c in $(docker ps -a --filter 'name=^sp-qa-' --format '{{.Names}}'); do
+      docker logs "$c" > "api-test/build/qa-logs/$c.log" 2>&1 || true
+    done
+  fi
   say "cleaning up: the sp-qa-* containers and the database $DB_NAME (the shared resources stay)"
   remove_replicas
   drop_db

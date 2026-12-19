@@ -38,6 +38,7 @@ app:
     lease-seconds: ${APP_UPLOADS_LEASE_SECONDS:120}
     chunk-mb: 32
     transfer-timeout-seconds: 1200
+    require-https: true
   platforms:
     youtube:
       authorize-url: ${APP_YOUTUBE_AUTHORIZE_URL:https://accounts.google.com}

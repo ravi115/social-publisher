@@ -11,7 +11,15 @@ public final class Content {
     private Content() {
     }
 
+    private static final java.util.concurrent.ConcurrentHashMap<String, Long> SEEDS =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Computed once per file: fill is called for every small read of a streamed body. */
     private static long seed(String name, long size) {
+        return SEEDS.computeIfAbsent(name + ":" + size, k -> computeSeed(name, size));
+    }
+
+    private static long computeSeed(String name, long size) {
         byte[] h = Uploads.sha256().digest((name + ":" + size).getBytes(StandardCharsets.UTF_8));
         long s = 0;
         for (int i = 0; i < 8; i++) {

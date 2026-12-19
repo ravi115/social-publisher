@@ -116,8 +116,11 @@ public class UploadWorker {
                 return failed(upload, UploadError.service("This platform cannot be uploaded to"));
             }
             UploadContext context = contexts.load(upload.accountId());
+            long started = System.nanoTime();
             StepResult result = uploader.step(upload, context);
             UploadStatus status = result.status();
+            LOG.info("Upload {} {} {} -> {} in {} ms", upload.id(), upload.platform(), upload.status(), status,
+                    (System.nanoTime() - started) / 1_000_000);
             // Progress resets the count of failures in a row.
             return new UploadChange(status, 0, Instant.now().plus(result.nextIn()), null);
         } catch (PlatformCallException e) {
@@ -138,6 +141,8 @@ public class UploadWorker {
     }
 
     private static UploadChange failed(Upload upload, UploadError error) {
+        LOG.warn("Upload {} {} failed: {} {} {}", upload.id(), upload.platform(), error.source(), error.status(),
+                error.detail());
         return new UploadChange(UploadStatus.FAILED, upload.attempts(), Instant.now(), error);
     }
 

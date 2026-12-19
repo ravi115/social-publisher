@@ -8,6 +8,10 @@ app:
     poll-seconds: 1
     check-seconds: 1
     lease-seconds: 6
+    # The mock and LocalStack serve their files over plain HTTP.
+    require-https: false
+    # Small pieces, so a few MB test file crosses several steps.
+    chunk-mb: 1
 logging:
   level:
     com.socialpublisher: DEBUG

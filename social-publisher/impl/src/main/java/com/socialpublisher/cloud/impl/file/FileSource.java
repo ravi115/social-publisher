@@ -2,33 +2,44 @@ package com.socialpublisher.cloud.impl.file;
 
 import com.socialpublisher.cloud.api.InvalidRequestException;
 import com.socialpublisher.cloud.api.PlatformCallException;
-import com.socialpublisher.cloud.impl.client.PlatformClientFactory;
+import com.socialpublisher.cloud.impl.config.UploadProperties;
+import com.socialpublisher.cloud.impl.upload.RequestFields;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpStatusCode;
+import org.apache.hc.client5.http.config.RequestConfig;
+import org.apache.hc.client5.http.classic.methods.HttpGet;
+import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
+import org.apache.hc.core5.http.ClassicHttpResponse;
+import org.apache.hc.core5.http.Header;
+import org.apache.hc.core5.http.HttpEntity;
+import org.apache.hc.core5.util.Timeout;
 import org.springframework.stereotype.Component;
-import org.springframework.web.client.ResourceAccessException;
-import org.springframework.web.client.RestClient;
 
 /**
- * Reads the caller's file link. It works with any host that answers GET, including pre-signed
- * S3 and R2 links, which refuse HEAD. The size comes from a one-byte range request; a host that
- * ignores Range answers with the whole file and its Content-Length. Pieces are read with Range;
- * a host that answers 200 to a range is read from the start and skipped.
+ * Reads the caller's file link. It works with any host that answers GET, including pre-signed S3 and R2 links,
+ * which refuse HEAD. The size comes from a one-byte range request; a host that ignores Range answers with the
+ * whole file and its Content-Length. A piece is a GET with Range; a host that answers 200 to a range is read from
+ * the start and skipped. A response that is not read to its end is dropped with its connection, never drained:
+ * draining would download a whole file to answer "how big is it".
  */
 @Component
 public class FileSource {
-
     private static final Pattern TOTAL = Pattern.compile("/(\\d+)\\s*$");
+    private static final int MAX_REDIRECTS = 5;
 
-    private final RestClient transfer;
+    private final CloseableHttpClient http;
+    private final RequestConfig config;
 
-    public FileSource(PlatformClientFactory factory) {
-        this.transfer = factory.transferClient();
+    public FileSource(CloseableHttpClient http, UploadProperties properties) {
+        this.http = http;
+        this.config = RequestConfig.custom()
+                .setConnectionRequestTimeout(Timeout.ofSeconds(30))
+                .setResponseTimeout(Timeout.ofSeconds(properties.transferTimeoutSeconds()))
+                .setRedirectsEnabled(false)
+                .build();
     }
 
     /** Size and content type of the file. */
@@ -36,30 +47,27 @@ public class FileSource {
     }
 
     public Info info(String url) {
-        URI uri = uri(url);
-        try {
-            return transfer.get().uri(uri).header(HttpHeaders.RANGE, "bytes=0-0").exchange((request, response) -> {
-                try (response) {
-                    HttpStatusCode status = response.getStatusCode();
-                    HttpHeaders headers = response.getHeaders();
-                    String type = headers.getContentType() == null ? "application/octet-stream"
-                            : headers.getContentType().toString();
-                    if (status.value() == 206) {
-                        String range = headers.getFirst(HttpHeaders.CONTENT_RANGE);
-                        Matcher m = range == null ? null : TOTAL.matcher(range);
-                        if (m != null && m.find()) {
-                            return new Info(Long.parseLong(m.group(1)), type);
-                        }
-                    } else if (status.value() == 200 && headers.getContentLength() >= 0) {
-                        return new Info(headers.getContentLength(), type);
-                    } else if (status.is4xxClientError() || status.is5xxServerError()) {
-                        throw failed(status.value());
-                    }
-                    throw new InvalidRequestException(
-                            "The file link does not give the size of the file: " + describe(uri));
+        URI uri = RequestFields.address(url);
+        try (ClassicHttpResponse response = get(uri, "bytes=0-0")) {
+            int status = response.getCode();
+            String type = response.getFirstHeader("Content-Type") == null ? "application/octet-stream"
+                    : response.getFirstHeader("Content-Type").getValue();
+            if (status == 206) {
+                Header range = response.getFirstHeader("Content-Range");
+                Matcher m = range == null ? null : TOTAL.matcher(range.getValue());
+                if (m != null && m.find()) {
+                    return new Info(Long.parseLong(m.group(1)), type);
                 }
-            });
-        } catch (ResourceAccessException e) {
+            } else if (status == 200) {
+                HttpEntity entity = response.getEntity();
+                if (entity != null && entity.getContentLength() >= 0) {
+                    return new Info(entity.getContentLength(), type);
+                }
+            } else {
+                throw failed(status);
+            }
+            throw new InvalidRequestException("The file link does not give the size of the file: " + describe(uri));
+        } catch (IOException e) {
             throw PlatformCallException.network("The file link could not be reached: " + describe(uri), e);
         }
     }
@@ -74,39 +82,59 @@ public class FileSource {
 
     /** Bytes first..last inclusive. The caller closes the stream. */
     public InputStream open(String url, long first, long last) {
-        URI uri = uri(url);
-        long length = last - first + 1;
+        URI uri = RequestFields.address(url);
+        ClassicHttpResponse response = null;
         try {
-            return transfer.get().uri(uri).header(HttpHeaders.RANGE, "bytes=" + first + "-" + last)
-                    .exchange((request, response) -> {
-                        int status = response.getStatusCode().value();
-                        if (status != 206 && status != 200) {
-                            response.close();
-                            throw failed(status);
-                        }
-                        InputStream body = response.getBody();
-                        if (status == 200 && first > 0) {
-                            body.skipNBytes(first);
-                        }
-                        return new Limited(body, response, length);
-                    }, false);
-        } catch (ResourceAccessException e) {
+            response = get(uri, "bytes=" + first + "-" + last);
+            int status = response.getCode();
+            if (status != 206 && status != 200) {
+                throw failed(status);
+            }
+            InputStream body = response.getEntity().getContent();
+            if (status == 200 && first > 0) {
+                body.skipNBytes(first);
+            }
+            return new Limited(body, response, last - first + 1);
+        } catch (IOException e) {
+            close(response);
             throw PlatformCallException.network("The file link could not be read: " + describe(uri), e);
+        } catch (RuntimeException e) {
+            close(response);
+            throw e;
         }
     }
 
-    private static URI uri(String url) {
-        URI uri;
-        try {
-            uri = URI.create(url);
-        } catch (IllegalArgumentException e) {
-            throw new InvalidRequestException("The file link is not a valid address");
+    /** A GET that follows a few redirects itself (the shared client does not, so a POST is never replayed). */
+    private ClassicHttpResponse get(URI start, String range) throws IOException {
+        URI uri = start;
+        for (int hops = 0; hops <= MAX_REDIRECTS; hops++) {
+            HttpGet request = new HttpGet(uri);
+            request.setConfig(config);
+            request.setHeader("Range", range);
+            ClassicHttpResponse response = http.executeOpen(null, request, null);
+            int status = response.getCode();
+            if (status == 301 || status == 302 || status == 303 || status == 307 || status == 308) {
+                Header location = response.getFirstHeader("Location");
+                close(response);
+                if (location == null) {
+                    throw new InvalidRequestException("The file link redirects without saying where");
+                }
+                uri = RequestFields.address(uri.resolve(location.getValue()).toString());
+                continue;
+            }
+            return response;
         }
-        String scheme = uri.getScheme();
-        if (scheme == null || !(scheme.equals("https") || scheme.equals("http")) || uri.getHost() == null) {
-            throw new InvalidRequestException("The file link must be an http or https address");
+        throw new InvalidRequestException("The file link redirects too many times: " + describe(start));
+    }
+
+    private static void close(ClassicHttpResponse response) {
+        if (response != null) {
+            try {
+                response.close();
+            } catch (IOException ignored) {
+                // nothing more to release
+            }
         }
-        return uri;
     }
 
     /** The host and path only: a pre-signed link carries its secret in the query. */
@@ -122,13 +150,13 @@ public class FileSource {
                 + ". It must be readable with GET and not have expired");
     }
 
-    /** At most {@code remaining} bytes; closing it closes the response. */
+    /** At most {@code remaining} bytes. Closing it drops the connection without reading what is left. */
     private static final class Limited extends InputStream {
         private final InputStream in;
-        private final AutoCloseable response;
+        private final ClassicHttpResponse response;
         private long remaining;
 
-        Limited(InputStream in, AutoCloseable response, long remaining) {
+        Limited(InputStream in, ClassicHttpResponse response, long remaining) {
             this.in = in;
             this.response = response;
             this.remaining = remaining;
@@ -160,14 +188,7 @@ public class FileSource {
 
         @Override
         public void close() throws IOException {
-            try {
-                in.close();
-                response.close();
-            } catch (IOException e) {
-                throw e;
-            } catch (Exception e) {
-                throw new IOException(e);
-            }
+            response.close();
         }
     }
 }

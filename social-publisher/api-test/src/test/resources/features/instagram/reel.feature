@@ -90,7 +90,6 @@ Feature: Instagram reel
     Examples:
       | path      | body                                                         | field     |
       | reels     | { caption: 'x' }                                             | video_url |
-      | reels     | { video_url: 'http://insecure.test/a.mp4' }                  | video_url |
       | images    | { caption: 'x' }                                             | image_url |
       | stories   | { image_url: 'https://a.test/a.jpg', video_url: 'https://a.test/a.mp4' } | exactly one |
       | carousels | { items: [ { image_url: 'https://a.test/a.jpg' } ] }         | items     |
