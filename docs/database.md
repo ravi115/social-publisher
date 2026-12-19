@@ -211,7 +211,7 @@ Same key and foreign key.
 |---|---|---|---|
 | `account_id` | uuid | no | Primary key, part 1 |
 | `upload_id` | uuid | no | Primary key, part 2 |
-| `step` | varchar(16) | no | `FILES` (sending files), `WAIT` (waiting for LinkedIn to process the video), `POST` (making the post) |
+| `step` | varchar(16) | no | `FILES` (sending files), `WAIT` (waiting for LinkedIn to process the video), `POST` (ready to make the post), `POSTING` (the post call was started: saved just before it, so a restart knows it must not be sent again) |
 | `files` | clob | yes | JSON list, one entry per file the post needs (an image, several images, a video with its cover and captions, a document, an article's picture). Each entry: `kind`, `url` (the caller's link), `urn` (LinkedIn's ID of the file), `upload_url`, `size`, for a video the `parts` (`first_byte`, `last_byte`, `etag`), and `done`. Saved after each file and each part, so a restart sends only what is missing |
 | `post_urn` | varchar(128) | yes | LinkedIn's ID of the post, from the publish answer. Used to get, change and delete it |
 | `permalink` | varchar(2048) | yes | `https://www.linkedin.com/feed/update/<post_urn>`, saved with `post_urn` |
