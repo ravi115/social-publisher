@@ -542,6 +542,20 @@ classDiagram
     Instant createdAt
     Instant updatedAt
   }
+  class UploadError {
+    ErrorSource source
+    int status
+    String detail
+    Map platformError
+    +of(Throwable cause)$ UploadError
+    +toJson() String
+  }
+  class ErrorSource {
+    <<enumeration>>
+    PLATFORM
+    NETWORK
+    SERVICE
+  }
   class UploadStatus {
     <<enumeration>>
     ACCEPTED
@@ -558,6 +572,8 @@ classDiagram
   RequestValidator <|.. InstagramRequestValidator
   UploadService ..> Upload
   Upload --> UploadStatus
+  Upload --> UploadError
+  UploadError --> ErrorSource
 ```
 
 `accept` checks that the account exists, belongs to the platform in the path, is `CONNECTED`, and that the platform is enabled; then `RequestValidator` checks the required field of that type (`video_url`, `image_url`, one of the two for a story, `items` for a carousel). It saves the row as `ACCEPTED` with `next_run_at` = now and returns. It sends nothing to the platform. Another platform adds its own `RequestValidator` and `PlatformUploader`.
@@ -695,6 +711,8 @@ Publishing is the only step that must not run twice, and it is the only one that
 
 **Open point:** after a crash between Instagram publishing and our saving the result, the container's `status_code` says `PUBLISHED` but not the post ID. Meta's pages do not say whether the container returns it. To be checked before code: if not, the post is found in the account's recent posts by its container.
 
+**Errors.** `UploadError.of` turns what a step caught into the stored error: a platform refusal (`PlatformCallException`) is `PLATFORM`, a timeout or connection failure is `NETWORK`, anything else is `SERVICE` with a fixed short `detail`. The cause, with its stack trace, is logged and never stored. Cut and size rules: [database](database.md#error-rules); `toJson` always returns valid JSON of at most 2,000 characters.
+
 ### Configuration
 | Key | Default | Does |
 |---|---|---|
@@ -741,3 +759,4 @@ JUnit, Mockito and AssertJ, in the module of the class under test. API level cas
 | `UploadWorker` | Each status runs its step; a failing step leaves the row retryable; slot limit respected; one running step per account |
 | `InstagramUploader` | Create, check and publish calls with the caller's fields unchanged; `PUBLISHING` after a crash asks Instagram first and does not publish twice; `4xx` fails at once; `5xx` retries with the delays |
 | `UploadArchiver` | Only `PUBLISHED` and `FAILED` rows older than `keep-days` move; unfinished rows stay; copy and delete in one transaction; a second replica running at once creates no duplicate; `get` and `list` find archived uploads |
+| `UploadError` | Platform, network and service failures get the right `source`; no stack trace or exception text in any `detail`; `detail` cut at 500 and platform texts at 300; unknown platform fields and non-JSON replies dropped; output is valid JSON of at most 2,000 characters, even for a huge reply |

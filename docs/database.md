@@ -154,7 +154,7 @@ One row per upload request. It is the only record of what was asked and how far 
 | `item_container_ids` | clob | yes | Carousel only: JSON list of the containers of the single pictures and videos, added and saved each time Instagram returns one. After a crash, only the missing items are created |
 | `media_id` | varchar(64) | yes | Instagram's ID of the published post; what the publish call returns. Empty until published. Used to read the post later |
 | `permalink` | varchar(2048) | yes | The public link to the post, for example `https://www.instagram.com/reel/...`. Read from Instagram with `media_id` right after publishing |
-| `error` | clob | yes | JSON: `status`, `detail` and the platform's own error object |
+| `error` | varchar(2000) | yes | JSON, at most 2,000 characters: why it failed ([error rules](#error-rules)) |
 | `attempts` | int | no | Failed tries of the current step; `0` otherwise |
 | `next_run_at` | timestamp | no | When a worker should look at it next |
 | `claimed_until` | timestamp | yes | A worker holds it until then; empty: free |
@@ -173,6 +173,22 @@ Index: (`status`, `next_run_at`), used by the workers. No token is stored here; 
 | `PUBLISHED` | Done; `media_id` and `permalink` set | Everything |
 | `FAILED` | Stopped; `error` says why | Anything up to the failure |
 
+### Error rules
+`error` is small on purpose, whatever went wrong:
+```json
+{ "source": "PLATFORM", "status": 400, "detail": "Only photos or videos can be uploaded",
+  "platform_error": { "message": "...", "type": "OAuthException", "code": 9004, "error_subcode": 2207052, "error_user_msg": "..." } }
+```
+| `source` | When | `detail` |
+|---|---|---|
+| `PLATFORM` | The platform refused | Its own user-facing message |
+| `NETWORK` | Timeout, no answer, connection failed | One short sentence, for example `Instagram did not answer in time` |
+| `SERVICE` | Our own failure | A short fixed sentence, for example `Internal error while posting`. **Never a stack trace or exception text**: that goes to the log only, as for every `500` |
+
+- `detail` is cut to 500 characters, and each text in `platform_error` to 300, with `...` at the cut.
+- `platform_error` keeps only `message`, `type`, `code`, `error_subcode`, `error_user_title`, `error_user_msg` and `fbtrace_id`. Nothing else the platform sends is stored, and a reply that is not JSON (for example an HTML error page) is not stored at all.
+- The cut is made on the values, before the JSON is written, so it is always valid JSON of at most 2,000 characters. If it would still be longer, `platform_error` is reduced to `code` and `message`.
+
 Disconnecting an account deletes its uploads and archived uploads. It is refused with `409` while one is `ACCEPTED`, `PROCESSING` or `PUBLISHING`.
 
 ### upload_archive
@@ -186,7 +202,7 @@ The cold store: finished uploads older than 30 days, kept for the dashboard and 
 | `status` | varchar(16) | no | `PUBLISHED` or `FAILED` |
 | `media_id` | varchar(64) | yes | |
 | `permalink` | varchar(2048) | yes | |
-| `error` | clob | yes | |
+| `error` | varchar(2000) | yes | |
 | `created_at` | timestamp | no | When the upload was accepted |
 | `finished_at` | timestamp | no | The `updated_at` of the upload when it ended |
 | `archived_at` | timestamp | no | When it was moved |

@@ -323,13 +323,14 @@ The platform's own error is kept and returned unchanged, so the caller knows wha
 {
   "status": "FAILED",
   "error": {
+    "source": "PLATFORM",
     "status": 400,
     "detail": "Only photos or videos can be uploaded",
     "platform_error": { "message": "...", "type": "OAuthException", "code": 9004, "error_subcode": 2207052 }
   }
 }
 ```
-`detail` is the platform's own user-facing message; `platform_error` is its error object, untouched. Our own failures are `FAILED` with `detail` saying what happened (for example the account's token expired).
+`source` says who failed: `PLATFORM` (it refused), `NETWORK` (it did not answer) or `SERVICE` (our own failure). `detail` is the platform's own user-facing message for `PLATFORM`, and one short sentence for the others; a stack trace is never returned or stored. `platform_error` has the platform's main error fields. The whole error is at most 2,000 characters ([rules](database.md#error-rules)).
 
 **What is retried.** A timeout or a platform `5xx` is tried again, up to 5 times, a little later each time. A platform `4xx` (a bad file, a limit, a missing permission) is not: the upload is `FAILED` at once. An upload also fails when the platform's container expires (24 hours).
 
