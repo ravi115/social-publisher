@@ -140,7 +140,6 @@ erDiagram
     upload ||--o| instagram_upload : "account_id, upload_id"
     upload ||--o| youtube_upload : "account_id, upload_id"
     upload ||--o| linkedin_upload : "account_id, upload_id"
-    account ||--o{ upload_archive : "account_id"
 ```
 
 ### upload
@@ -164,7 +163,6 @@ One row per upload request. It is the only record of what was asked and how far 
 | `attempts` | int | no | Failed tries of the current step; `0` otherwise |
 | `next_run_at` | timestamp | no | When a worker should look at it next |
 | `claimed_until` | timestamp | yes | A worker holds it until then; empty: free |
-| `expires_at` | timestamp | no | `created_at` + `app.uploads.max-age-hours` (default 24). After it the upload fails. For Instagram it is when the container is dropped |
 | `created_at`, `updated_at` | timestamp | no | |
 
 Index: (`status`, `next_run_at`), used by the workers. No token is stored here; the account's token is read when a step runs, and never leaves `account`.
@@ -220,6 +218,8 @@ Same key and foreign key.
 
 A text, poll, article without picture or reshare has no files: `files` stays empty and the upload goes straight to `POST`.
 
+Finished uploads stay in these tables. Moving old ones to a history table is left for later.
+
 ### Error rules
 `error` is small on purpose, whatever went wrong and on whichever platform:
 ```json
@@ -230,36 +230,13 @@ A text, poll, article without picture or reshare has no files: `files` stays emp
 |---|---|---|
 | `PLATFORM` | The platform refused | Its own user-facing message |
 | `NETWORK` | Timeout, no answer, connection failed | One short sentence, for example `Instagram did not answer in time` |
-| `SERVICE` | Our own failure, or an outcome we cannot know | A short fixed sentence, for example `Internal error while posting`. **Never a stack trace or exception text**: that goes to the log only, as for every `500` |
+| `SERVICE` | Our own failure, or an outcome we cannot know (LinkedIn publish, see [LLD](lld.md#linkedin)) | A short fixed sentence, for example `Internal error while posting`. **Never a stack trace or exception text**: that goes to the log only, as for every `500` |
 
 - `detail` is cut to 500 characters, and each text in `platform_error` to 300, with `...` at the cut.
 - `platform_error` keeps only these fields, whichever platform sent them: `message`, `type`, `code`, `error_subcode`, `error_user_title`, `error_user_msg`, `fbtrace_id` (Meta), `reason` (the first reason in Google's `errors` list) and `service_error_code` (LinkedIn). Each platform's client maps its own error to these. Nothing else the platform sends is stored, and a reply that is not JSON (for example an HTML error page) is not stored at all.
 - The cut is made on the values, before the JSON is written, so it is always valid JSON of at most 2,000 characters. If it would still be longer, `platform_error` is reduced to `code` and `message`.
 
-Disconnecting an account deletes its uploads (and with them the platform rows) and archived uploads. It is refused with `409` while one is `ACCEPTED`, `PROCESSING` or `PUBLISHING`.
-
-### upload_archive
-The cold store: finished uploads older than 30 days, kept for the dashboard and history. It keeps what is worth looking at later and drops what only the running upload needed. It is the same for every platform.
-
-| Column | Type | Null | Notes |
-|---|---|---|---|
-| `account_id` | uuid | no | Primary key, part 1. Foreign key to `account.id` |
-| `id` | uuid | no | Primary key, part 2: the same `upload_id` as in `upload` |
-| `platform` | varchar(16) | no | |
-| `post_type` | varchar(16) | no | |
-| `status` | varchar(16) | no | `PUBLISHED` or `FAILED` |
-| `post_id` | varchar(128) | yes | Copied from the platform's table: `media_id`, `video_id` or `post_urn` |
-| `permalink` | varchar(2048) | yes | Copied from the platform's table |
-| `error` | varchar(2000) | yes | |
-| `created_at` | timestamp | no | When the upload was accepted |
-| `finished_at` | timestamp | no | The `updated_at` of the upload when it ended |
-| `archived_at` | timestamp | no | When it was moved |
-
-Not copied: `request` (it holds signed file URLs that have long expired), everything in the platform tables except the post ID and link, and the scheduling columns.
-
-**Moving rows.** A scheduled job on every replica (`app.uploads.archive-cron`, default daily at 03:00) moves `PUBLISHED` and `FAILED` rows whose `updated_at` is older than `app.uploads.keep-days` (default 30). It works in batches of 500: copy the batch into `upload_archive` (with `post_id` and `permalink` read from the platform's table), delete it from `upload` (the platform rows go with it), in one transaction. The primary key makes a copy that two replicas try at once harmless: one commits, the other rolls back and its rows are picked up on the next run. Unfinished uploads are never moved. The archive is not deleted from.
-
-Reading an upload by ID looks in `upload`, then in `upload_archive`.
+Disconnecting an account deletes its uploads (and with them the platform rows). It is refused with `409` while one is `ACCEPTED`, `PROCESSING` or `PUBLISHING`.
 
 ## Engine
 H2 by default; PostgreSQL or MySQL through `DB_URL`. Tables are created and updated at startup by JPA/Hibernate; no Flyway. JSON is stored as text so all three behave the same. All tables use one connection pool ([architecture](architecture.md#pools-and-threads)).

@@ -263,7 +263,7 @@ A separate container ([Docker](docker.md)) serves the UI at `/` and passes `/soc
 - The request body is the **platform's own fields, unchanged**. The only fields we add are the links to files (`video_url`, `image_url`, ...), because the caller cannot send us a file. Any option the platform supports works without a code change.
 - We check only what we need to call the platform: the account exists, belongs to this platform and is `CONNECTED`, the platform is enabled, and the fields that name the files are present.
 - Everything else (file size, shape, text length, quota, permissions) is decided by the platform. Its error is returned as it is, so the caller sees what to fix.
-- We do not host files. The caller sends public HTTPS links. For Instagram the platform fetches the file itself. For YouTube and LinkedIn **we** read the file from the link and pass it on without storing it, so the link must answer `HEAD` and `Range` requests (an S3 pre-signed link does).
+- We do not host files. The caller sends public HTTPS links. For Instagram the platform fetches the file itself. For YouTube and LinkedIn **we** read the file from the link and pass it on without storing it, so the link must answer a plain `GET` and give the file's size. Any host works: S3, Cloudflare R2, a CDN, your own server. A host that also supports `Range` makes a resumed upload faster.
 - We do not check for duplicates. The same request sent twice is two posts, as on the platform itself.
 
 | Platform | Upload | Get | Change | Delete |
@@ -320,7 +320,7 @@ X-API-Key: <key>
 | `PUBLISHED` | Done; `post_id` and `permalink` are set |
 | `FAILED` | Stopped; `error` says why |
 
-`404` if the upload does not exist for that account. Uploads older than 30 days are found too: they are moved to a history table and read from there ([database](database.md#upload_archive)).
+`404` if the upload does not exist for that account.
 
 ### List uploads
 ```http
@@ -331,7 +331,7 @@ X-API-Key: <key>
 ```json
 { "items": [ { "upload_id": "...", "platform": "YOUTUBE", "post_type": "VIDEO", "status": "PUBLISHED", "permalink": "...", "created_at": "..." } ], "page": 0, "size": 50, "total": 1 }
 ```
-Each item has the fields of the status call. It reads both the live and the history table, for the dashboard.
+Each item has the fields of the status call. 
 
 ### Failures
 The platform's own error is kept and returned unchanged, so the caller knows what to do:
@@ -348,9 +348,9 @@ The platform's own error is kept and returned unchanged, so the caller knows wha
 ```
 `source` says who failed: `PLATFORM` (it refused), `NETWORK` (it did not answer) or `SERVICE` (our own failure). `detail` is the platform's own user-facing message for `PLATFORM`, and one short sentence for the others; a stack trace is never returned or stored. `platform_error` has the platform's main error fields. The whole error is at most 2,000 characters ([rules](database.md#error-rules)).
 
-**What is retried.** A timeout or a platform `5xx` is tried again, up to 5 times, a little later each time (not the call that makes a LinkedIn post: it may already exist, so that upload ends as `FAILED`, result unknown). A platform `4xx` (a bad file, a limit, a missing permission) is not: the upload is `FAILED` at once. An upload also fails when it has not finished within `app.uploads.max-age-hours` (24 by default; for Instagram this is when its container expires).
+**What is retried.** A timeout or a platform `5xx` is tried again, up to 5 times, a little later each time (not the call that makes a LinkedIn post: it may already exist, so that upload ends as `FAILED` and is not sent again). A platform `4xx` (a bad file, a limit, a missing permission) is not: the upload is `FAILED` at once. An upload also fails when the platform says it has expired (Instagram drops an unpublished container after 24 hours). We set no time limit of our own: expiry is the platform's.
 
-**After a restart.** Each replica picks up unfinished uploads from the database and continues where they stopped. A file send continues from the byte the platform has. A post is never made twice: before publishing again we ask the platform, and where the platform cannot be asked (LinkedIn) the upload is `FAILED` with `Result unknown: check the profile before posting again` instead of risking a second post ([LLD](lld.md#states-and-steps)).
+**After a restart.** Each replica picks up unfinished uploads from the database and continues where they stopped. A file send continues from the byte the platform has. A post is never made twice: before publishing again we ask the platform, and where the platform cannot be asked (LinkedIn) the upload is stopped as `FAILED` and not sent again ([LLD](lld.md#states-and-steps)).
 
 **Errors of every upload call**
 

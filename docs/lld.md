@@ -544,7 +544,6 @@ classDiagram
     -AccountRepository accounts
     -PlatformRepository platforms
     -UploadRepository uploads
-    -UploadArchiveRepository archive
     -Map~PlatformType,RequestValidator~ validators
     -Map~PlatformType,PlatformUploader~ uploaders
   }
@@ -586,7 +585,7 @@ classDiagram
   RequestValidator <|.. LinkedInRequestValidator
 ```
 
-`accept` checks that the account exists, belongs to the platform in the path, is `CONNECTED`, and that the platform is enabled; then that platform's `RequestValidator` checks the fields that name files and the required field of the type. It saves the row as `ACCEPTED` with `next_run_at` = now and returns. It sends nothing to the platform. `get` reads `upload`, then `upload_archive`; for a live row it asks the platform's `PlatformUploader.result` for `post_id` and `permalink`.
+`accept` checks that the account exists, belongs to the platform in the path, is `CONNECTED`, and that the platform is enabled; then that platform's `RequestValidator` checks the fields that name files and the required field of the type. It saves the row as `ACCEPTED` with `next_run_at` = now and returns. It sends nothing to the platform. `get` reads `upload` and asks the platform's `PlatformUploader.result` for `post_id` and `permalink`.
 
 The `...PostService` classes are single calls to the platform with the account's token (`InstagramPublisher.media`, `YouTubePublisher.video`, `update`, `delete`, `LinkedInPublisher.post`, `changePost`, `deletePost`). They create no upload row. `YouTubePostService.change` sets `id` from the path and `part` from the parts present in the body.
 
@@ -604,7 +603,6 @@ classDiagram
     int attempts
     Instant nextRunAt
     Instant claimedUntil
-    Instant expiresAt
     Instant createdAt
     Instant updatedAt
   }
@@ -702,18 +700,6 @@ classDiagram
   class UploadRepositoryImpl {
     -UploadJpaRepository jpa
   }
-  class UploadArchiveRepository {
-    <<interface>>
-    +moveFinishedBefore(Instant cutoff, int batch) int
-    +find(UUID accountId, UUID uploadId) Optional~ArchivedUpload~
-    +list(UUID accountId, UploadFilter filter, Pageable page) Page~ArchivedUpload~
-    +deleteByAccount(UUID accountId) void
-  }
-  class UploadArchiveRepositoryImpl
-  class UploadArchiver {
-    -UploadArchiveRepository archive
-    +archive() void
-  }
   class PlatformUploadRepository~T~ {
     <<interface>>
     +find(UUID accountId, UUID uploadId) Optional~T~
@@ -737,7 +723,6 @@ classDiagram
     -int attempts
     -Instant nextRunAt
     -Instant claimedUntil
-    -Instant expiresAt
     -Instant createdAt
     -Instant updatedAt
   }
@@ -749,8 +734,6 @@ classDiagram
   UploadRepositoryImpl --> UploadJpaRepository
   UploadJpaRepository --> UploadEntity
   UploadEntity --> UploadKey
-  UploadArchiveRepository <|.. UploadArchiveRepositoryImpl
-  UploadArchiver --> UploadArchiveRepository
   PlatformUploadRepository <|.. InstagramUploadRepository
   PlatformUploadRepository <|.. YouTubeUploadRepository
   PlatformUploadRepository <|.. LinkedInUploadRepository
@@ -761,8 +744,6 @@ classDiagram
 - `claim` is one `UPDATE ... SET claimed_until = :until WHERE account_id = :a AND id = :id AND (claimed_until IS NULL OR claimed_until < :now)`. It returns `1` for the one replica that got the row and `0` for the others. It works the same on H2, PostgreSQL and MySQL.
 - `claimDue` takes rows with `next_run_at <= now` and a status that is not `PUBLISHED` or `FAILED`, skips an account that already has a claimed row, and claims them one by one.
 - `update` writes the result of a step (status, `next_run_at`, `attempts`, `error`) and clears `claimed_until`, in one short transaction.
-
-`UploadArchiver.archive()` is `@Scheduled(cron = "${app.uploads.archive-cron}")`. It calls `moveFinishedBefore(now - keep-days, 500)` until it returns `0`. `moveFinishedBefore` copies a batch of `PUBLISHED` or `FAILED` rows to `upload_archive`, taking `post_id` and `permalink` from the platform's table, and deletes them from `upload` (the platform rows go with them) in one transaction; a primary key clash means another replica did it, and the transaction is rolled back.
 
 ### Worker and uploaders
 ```mermaid
@@ -854,7 +835,7 @@ classDiagram
 - `run` reads the `Upload` and the account's token, calls the platform's `step(upload, tokens)` once, and saves the `StepResult` on `upload`. It holds no database connection while `step` calls the platform. The worker knows nothing about any platform.
 - A `step` saves its own platform row **before** it returns, the moment a platform call gives it something worth keeping (a container, an upload address, a part's ETag, the post ID). The `upload` row is saved after. A crash between the two leaves the platform row ahead, and the next step reads it first, so nothing is repeated that was already done.
 - `InstagramClient`, `YouTubeClient` and `LinkedInClient` implement the `...Publisher` interfaces on the shared `RestClient` ([platform clients](#platform-clients)). They send the caller's fields unchanged, add only what the platform needs (`media_type`, `author`, `lifecycleState`), and turn a platform error into `PlatformCallException`.
-- `FileSource` reads the caller's link with `HEAD` for the size and type and with `Range` for the bytes. It is the only way a file enters the service, and it never holds more than one piece.
+- `FileSource` is the only way a file enters the service, and it never holds more than one piece. It works with any host, because a pre-signed link (S3, R2) is signed for `GET` only, so `HEAD` would be refused. **Size and type:** a `GET` with `Range: bytes=0-0`; the total is in `Content-Range`. A host that ignores `Range` answers `200`, and `Content-Length` is the size; the connection is closed. **A piece:** a `GET` with `Range`. If the host answers `200` instead of `206`, the piece is read from the start and the bytes before it are skipped. A link that gives no size is refused with `400`: YouTube and LinkedIn both need the size before the first byte.
 
 ### States and steps
 ```mermaid
@@ -866,7 +847,7 @@ stateDiagram-v2
   PROCESSING --> PUBLISHED: last byte arrived (YouTube, no cover)
   PUBLISHING --> PUBLISHED: post ID and link saved
   ACCEPTED --> FAILED: platform 4xx
-  PROCESSING --> FAILED: platform error, or older than max-age
+  PROCESSING --> FAILED: platform error or expired
   PUBLISHING --> FAILED: platform 4xx, or result unknown
   PUBLISHED --> [*]
   FAILED --> [*]
@@ -881,14 +862,18 @@ Every step reads the platform's row first and does what is next. A timeout or `5
 | `PROCESSING` | `GET` the container's `status_code`. `FINISHED`: next `PUBLISHING`. `IN_PROGRESS`: look again in `app.uploads.check-seconds` (default 10). `ERROR` or `EXPIRED`: `FAILED` | Nothing is lost; the check just runs again |
 | `PUBLISHING` | Save the status first, then call `media_publish`, read the link, save `media_id` and `permalink`, `PUBLISHED` | Ask Instagram for the container's `status_code` first. `PUBLISHED`: do not publish; save the result. Anything else: publish |
 
-**Open point:** after a crash between Instagram publishing and our saving the result, the container's `status_code` says `PUBLISHED` but not the post ID. Meta's pages do not say whether the container returns it. To be checked before code: if not, the post is found in the account's recent posts by its container.
+**A crash after Instagram published.** The case: `media_publish` made the post and returned its ID, and the server died before saving it. On restart the row says `PUBLISHING`.
+1. We ask Instagram for the container. Its `status_code` says `PUBLISHED`, so we know the post exists and **do not publish again**. No duplicate.
+2. We still need the post's ID and link. Whether the container itself returns the post ID is not in Meta's pages; it is tested once when we code.
+3. If it does not, we take the newest post of the account (`GET /<ig-user-id>/media`) that was created after the row went to `PUBLISHING` and has the same type, and save its ID and link.
+4. If none is found, the upload is `FAILED` with `Posted, but its ID could not be read`. Nothing is posted again.
 
 #### YouTube
-The file moves in pieces of at most `app.uploads.chunk-mb` (a multiple of 256 KB, as YouTube requires), one piece per step, so a step ends inside its lease.
+The file moves in pieces of at most `app.uploads.chunk-mb` (a multiple of 256 KB, as YouTube requires), one piece per step. A video can be gigabytes; one piece per step means a crash loses at most one piece, and a step never outlives its lease, so no second replica takes the upload while the first is still sending.
 
 | Status, `step` | Step | If the server died during it |
 |---|---|---|
-| `ACCEPTED` | `HEAD` the source for size and type. Start the upload at YouTube with the caller's fields (without `video_url`, `thumbnail_url`). Save `upload_uri` and `file_size`. Next: `PROCESSING`, `SEND` | Start again. A started upload that is never filled makes no video |
+| `ACCEPTED` | Read the source's size and type (`FileSource`). Start the upload at YouTube with the caller's fields (without `video_url`, `thumbnail_url`). Save `upload_uri` and `file_size`. Next: `PROCESSING`, `SEND` | Start again. A started upload that is never filled makes no video |
 | `PROCESSING`, `SEND` | Ask YouTube how many bytes it has. Read the next piece from the source and send it. After the last piece YouTube answers with the video: save `video_id` and `permalink`. No cover asked: `PUBLISHED`. Cover asked: step `PROCESSING` | Ask again and send from the byte YouTube has. A piece sent twice is the same bytes at the same place. If the file had already arrived, YouTube answers with the same video again |
 | `PROCESSING`, `PROCESSING` | `GET` the video. `processingStatus` `succeeded`: step `COVER`. `failed`, `terminated`, or `uploadStatus` `failed` or `rejected`: `FAILED` with the reason. Else look again in `check-seconds` | Nothing is lost |
 | `PROCESSING`, `COVER` | Read the cover from `thumbnail_url`, set it at YouTube. `PUBLISHED` | Set it again; the same picture replaces itself |
@@ -901,9 +886,23 @@ If the cover fails, the upload is `FAILED` but `post_id` is still set: the video
 | `ACCEPTED` | From the request, list the files the post needs and ask LinkedIn for an upload address for each one that has none. Save `files`. Next: `PROCESSING`, `FILES`. No files (text, poll, reshare): straight to `PUBLISHING` | Ask again for the ones not saved; an address that is never used is harmless |
 | `PROCESSING`, `FILES` | Send the next file that is not `done` (an image or document in one request, a video in parts of at most `chunk-mb`, saving each part's ETag). After the last part of a video: finish the upload, send the cover and captions. Next: `WAIT` for a video, otherwise `PUBLISHING` | Send again from the first part not saved: the same bytes to the same address are harmless |
 | `PROCESSING`, `WAIT` | `GET` the video. `AVAILABLE`: `PUBLISHING`. `PROCESSING_FAILED`: `FAILED`. Else look again in `check-seconds` | Nothing is lost |
-| `PUBLISHING` | Save the status first, then `POST /rest/posts` (author and `lifecycleState` added, file URNs put in `content`). Save `post_urn` from `x-restli-id` and `permalink`. `PUBLISHED` | **LinkedIn cannot be asked** whether the post exists (reading posts needs a permission we do not have). The upload is `FAILED` with `SERVICE`, `Result unknown: check the profile before posting again` |
+| `PUBLISHING` | Save the status first, then `POST /rest/posts` (author and `lifecycleState` added, file URNs put in `content`). Save `post_urn` from `x-restli-id` and `permalink`. `PUBLISHED` | Not sent again. See [the crash case](#a-crash-while-posting) |
 
-The publish call is not repeated on a timeout or `5xx` either: the post may exist, and LinkedIn would make a second one. Those also end as `FAILED` with the same message.
+#### A crash while posting
+The only risky moment is the one call that makes the post. Take it in order:
+
+| What happened | Does the post exist? | What we do |
+|---|---|---|
+| Server died before the call went out | No | Nothing was sent, so no duplicate |
+| LinkedIn made the post and answered, we saved the ID | Yes | `PUBLISHED`. Normal |
+| LinkedIn made the post, **then** the server died before saving the ID | Yes, and we do not know the ID | See below |
+| The call timed out, or LinkedIn answered `5xx` | Maybe | See below |
+
+The two "see below" cases look the same from outside as the first one: the row says `PUBLISHING` and no ID. They last a fraction of a second, so they are rare, but they happen.
+
+- **Instagram** is asked about its container, which says whether it was published, so the post is never sent twice ([Instagram](#instagram)).
+- **YouTube** has no such moment: resuming the same upload address returns the same video.
+- **LinkedIn** cannot be asked: reading posts needs a permission LinkedIn gives only to approved apps, and the post call has no key that would make a repeat safe. So the rule is: **when unsure, never post again.** The upload is `FAILED` with `SERVICE` and `Upload was interrupted while posting; it was not sent again`. The caller sees it did not complete, and sending it again is the caller's decision, as with any duplicate. The service never creates one on its own.
 
 **Errors.** `UploadError.of` turns what a step caught into the stored error: a platform refusal (`PlatformCallException`) is `PLATFORM`, a timeout or connection failure is `NETWORK`, anything else is `SERVICE` with a fixed short `detail`. The cause, with its stack trace, is logged and never stored. Cut and size rules: [database](database.md#error-rules); `toJson` always returns valid JSON of at most 2,000 characters.
 
@@ -915,9 +914,6 @@ The publish call is not repeated on a timeout or `5xx` either: the post may exis
 | `app.uploads.max-concurrent` | 50 | Steps running at once on one replica |
 | `app.uploads.lease-seconds` | 120 | How long a claimed row stays held if the replica dies. A step must end inside it |
 | `app.uploads.chunk-mb` | 32 | Most file bytes one step sends (YouTube and LinkedIn). At 120 s, it needs about 0.3 MB/s |
-| `app.uploads.max-age-hours` | 24 | An upload not finished by then is `FAILED` |
-| `app.uploads.keep-days` | 30 | Finished uploads older than this are moved to `upload_archive` |
-| `app.uploads.archive-cron` | `0 0 3 * * *` | When the move runs (daily, 03:00) |
 | `spring.datasource.hikari.maximum-pool-size` | 10 | The one database pool |
 
 Meta's guide suggests checking a container once a minute; 10 seconds worked in the test on 2026-12-19, and the value is configurable. If a lease ends while a step is still sending, a second replica may repeat that piece; for YouTube and LinkedIn that is the same bytes to the same place, so it does no harm.
@@ -949,17 +945,16 @@ JUnit, Mockito and AssertJ, in the module of the class under test. API level cas
 | `Account` | `EXPIRED` only when expired with no refresh token |
 | `ApiErrors` | Each exception to its status; `500` has the fixed message and no internal detail |
 | Log masking | Tokens, secrets and codes never appear in a log line |
-| `UploadServiceImpl` | Unknown account; account of another platform; not `CONNECTED`; platform disabled; row saved `ACCEPTED` and nothing sent; `get` finds live and archived uploads and adds `post_id` and `permalink` |
+| `UploadServiceImpl` | Unknown account; account of another platform; not `CONNECTED`; platform disabled; row saved `ACCEPTED` and nothing sent; `get` returns the row with `post_id` and `permalink` from the platform's table |
 | `InstagramRequestValidator` | Required field per type; story with neither or both of image and video; carousel with 1 or 21 items |
 | `YouTubeRequestValidator` | `video_url` required; `video_url` and `thumbnail_url` must be HTTPS; privacy left out is allowed |
 | `LinkedInRequestValidator` | Required field per type (`commentary`, `images` 1 to 20, `video_url`, `document_url` with `title`, `article.source`, `poll`, `reshareContext.parent`); every file link HTTPS |
 | `UploadRepositoryImpl` | One replica wins a claim; a claimed row is skipped until the lease ends; no lookup without the account ID; same `id` under another account is not found |
 | Platform upload repositories | Each saves and reads only its own table; deleting an upload deletes its platform row |
 | `UploadWorker` | Each status runs the platform's step; a failing step leaves the row retryable; slot limit respected; one running step per account; knows no platform |
-| `InstagramUploader` | Create, check and publish calls with the caller's fields unchanged; `PUBLISHING` after a crash asks Instagram first and does not publish twice; `4xx` fails at once; `5xx` retries with the delays |
+| `InstagramUploader` | Create, check and publish calls with the caller's fields unchanged; `PUBLISHING` after a crash asks Instagram first and does not publish twice; ID found from the newest post when the container does not return it; `FAILED` when none is found; `4xx` fails at once; `5xx` retries with the delays |
 | `YouTubeUploader` | Start without our two fields; one piece per step; resumes from the byte YouTube reports; finished upload answered again gives the same video; cover set only after `succeeded`; cover failure keeps `post_id` |
-| `LinkedInUploader` | Files listed and addresses saved; each part's ETag saved; restart sends only missing parts; waits for `AVAILABLE`; publish call never repeated; crash in `PUBLISHING` ends `FAILED` with the result-unknown message |
-| `FileSource` | Size and type from `HEAD`; exact byte range read; link without `Range` support rejected |
+| `LinkedInUploader` | Files listed and addresses saved; each part's ETag saved; restart sends only missing parts; waits for `AVAILABLE`; publish call never repeated; crash or timeout in `PUBLISHING` ends `FAILED` and nothing is sent again |
+| `FileSource` | Size from `Range: bytes=0-0` and from `Content-Length` when `Range` is ignored; exact byte range read; host that answers `200` to a range is read from the start and skipped; link without a size rejected; pre-signed link that refuses `HEAD` works |
 | `...PostService` | Get, change and delete call the right platform call with the account's token; change sets the ID from the path; no upload row created |
-| `UploadArchiver` | Only `PUBLISHED` and `FAILED` rows older than `keep-days` move, with `post_id` and `permalink` from the platform table; unfinished rows stay; copy and delete in one transaction; a second replica running at once creates no duplicate; `get` and `list` find archived uploads |
 | `UploadError` | Platform, network and service failures get the right `source`; no stack trace or exception text in any `detail`; `detail` cut at 500 and platform texts at 300; unknown platform fields and non-JSON replies dropped; output is valid JSON of at most 2,000 characters, even for a huge reply |

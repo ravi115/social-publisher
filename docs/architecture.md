@@ -56,10 +56,9 @@ flowchart LR
 - **Generic row, platform table.** `upload` holds the request, status and schedule, the same for every platform. What a platform returns (container, upload address, file IDs, post ID) is in its own table. A new platform adds a table and an uploader; the workers do not change.
 - **Steps, not waits.** An upload is a few short steps: for example create the container, check it until ready, publish; or start, send a piece of the file, send the next. After each step the row says when to look again, so nobody sleeps while a platform processes a file.
 - **Workers.** Every replica runs a scheduled task that takes due rows with one conditional update (`claimed_until`). Only one replica gets a given row, and it expires by itself if the replica dies. The worker does not know the platform: it hands the row to that platform's `PlatformUploader`.
-- **Files.** Instagram fetches the file from the caller's link itself. For YouTube and LinkedIn we read the link in pieces and send each piece on; nothing is stored, and a restart continues from the byte the platform has. Sending a piece again is harmless.
-- **Post at most once.** Where a call makes the post, the row is marked `PUBLISHING` first. After a crash Instagram is asked about the container; YouTube resumes the same upload address, which answers with the same video; LinkedIn cannot be asked, so the upload fails with "result unknown" rather than risk a second post.
+- **Files.** Instagram fetches the file from the caller's link itself. For YouTube and LinkedIn we read the link in pieces and send each piece on; nothing is stored, and a restart continues from the byte the platform has. Sending a piece again is harmless. Any host works (S3, R2, a CDN).
+- **Post at most once.** Where a call makes the post, the row is marked `PUBLISHING` first. After a crash Instagram is asked about the container; YouTube resumes the same upload address, which answers with the same video; LinkedIn cannot be asked, so an upload interrupted while posting is stopped as `FAILED` and never sent again.
 - **No duplicate checks.** The same request sent twice is two uploads: that is the caller's decision, as it is on the platform.
-- **History.** A daily job moves finished uploads older than 30 days to `upload_archive`, so the live table stays small and the dashboard still has the history.
 - **Errors.** The platform's error is stored on the row, cut to a fixed size, and returned unchanged by the status call.
 
 ### Pools and threads
