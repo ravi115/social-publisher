@@ -13,6 +13,7 @@ tasks.named('test') {
     systemProperty 'replicaUrls', providers.gradleProperty('replicaUrls').getOrElse(baseUrl.getOrElse(''))
     systemProperty 'replicas', providers.gradleProperty('replicas').getOrElse('1')
     systemProperty 'apiKey', providers.gradleProperty('apiKey').getOrElse('api-test-key')
+    systemProperty 'features', providers.gradleProperty('features').getOrElse('classpath:features')
     systemProperty 'mockPort', providers.gradleProperty('mockPort').getOrElse('9099')
     // JSON file written by run.sh: the LocalStack links, sizes and SHA-256 of the test files.
     systemProperty 'testFiles', providers.gradleProperty('testFiles').getOrElse('')

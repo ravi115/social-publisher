@@ -9,7 +9,7 @@
 #   --replicas N start sp-qa-1 .. sp-qa-N on one database (default 1); needs postgres or mysql when N > 1
 #   --no-localstack  run without LocalStack (no S3 test files); without this flag LOCALSTACK_AUTH_TOKEN must be set
 #
-# Environment: SP_IMAGE (default social-publisher:local), LOCALSTACK_AUTH_TOKEN (never printed, never written to a file),
+# Environment: FEATURES (a comma list such as classpath:features/linkedin, default all), SP_IMAGE (default social-publisher:local), LOCALSTACK_AUTH_TOKEN (never printed, never written to a file),
 #              S3_ENDPOINT (the S3 address the replicas use; default http://local-localstack:4566), MOCK_PORT (default 9099).
 #
 # Groups in Docker Desktop (label com.docker.compose.project): resources in local-ai-stack, replicas in social-publisher.
@@ -248,7 +248,7 @@ say "running the suite: $db, $replicas replica(s), mock on $MOCK_PORT"
 set +e
 gradle :api-test:test \
   "-PbaseUrl=${urls%%,*}" "-PreplicaUrls=$urls" "-Preplicas=$replicas" "-PreplicaContainers=$names" \
-  "-PtestFiles=$files_json" "-PmockPort=$MOCK_PORT" "-PapiKey=$API_KEY"
+  "-PtestFiles=$files_json" "-PmockPort=$MOCK_PORT" "-PapiKey=$API_KEY" "-Pfeatures=${FEATURES:-classpath:features}"
 rc=$?
 set -e
 exit $rc

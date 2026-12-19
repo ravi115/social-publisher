@@ -14,7 +14,9 @@ import java.nio.charset.StandardCharsets;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.http.client.MultipartBodyBuilder;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.core.io.ByteArrayResource;
 import tools.jackson.databind.node.ObjectNode;
 import com.socialpublisher.cloud.api.PlatformUrls;
@@ -135,17 +137,19 @@ public class LinkedInClient extends AbstractPlatformClient implements LinkedInPu
     @Override
     public void putCaptions(String captionsUrl, InputStream srt, long length, TokenSet tokens) {
         try {
-            MultipartBodyBuilder form = new MultipartBodyBuilder();
-            form.part("metadata", "{\"format\":\"SRT\",\"locale\":{\"language\":\"EN\",\"country\":\"US\","
-                    + "\"variant\":\"AMERICAN\"}}", MediaType.APPLICATION_JSON);
-            form.part("file", new ByteArrayResource(srt.readAllBytes()) {
+            HttpHeaders json = new HttpHeaders();
+            json.setContentType(MediaType.APPLICATION_JSON);
+            LinkedMultiValueMap<String, Object> form = new LinkedMultiValueMap<>();
+            form.add("metadata", new HttpEntity<>("{\"format\":\"SRT\",\"locale\":{\"language\":\"EN\","
+                    + "\"country\":\"US\",\"variant\":\"AMERICAN\"}}", json));
+            form.add("file", new ByteArrayResource(srt.readAllBytes()) {
                 @Override
                 public String getFilename() {
                     return "captions.srt";
                 }
             });
             execute(() -> transfer.post().uri(URI.create(captionsUrl)).contentType(MediaType.MULTIPART_FORM_DATA)
-                    .body(form.build()).retrieve().toEntity(String.class));
+                    .body(form).retrieve().toEntity(String.class));
         } catch (java.io.IOException e) {
             throw PlatformCallException.network("The captions file could not be read", e);
         }

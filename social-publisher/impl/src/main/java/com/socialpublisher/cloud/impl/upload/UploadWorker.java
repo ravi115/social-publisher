@@ -134,9 +134,10 @@ public class UploadWorker {
         } catch (InvalidRequestException | NotFoundException e) {
             // Something the caller can act on (a dead file link, an expired sign-in): say it plainly.
             return failed(upload, UploadError.service(e.getMessage()));
-        } catch (RuntimeException e) {
+        } catch (RuntimeException | LinkageError e) {
+            // An Error must not end the step silently: the upload would sit held until the lease runs out.
             LOG.error("Upload {} failed", upload.id(), e);
-            return failed(upload, UploadError.of(e));
+            return failed(upload, UploadError.service("The upload failed inside the service. See the service log."));
         }
     }
 

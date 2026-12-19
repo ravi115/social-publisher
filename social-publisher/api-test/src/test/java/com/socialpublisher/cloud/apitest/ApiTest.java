@@ -25,6 +25,6 @@ class ApiTest {
 
     @Karate.Test
     Karate api() {
-        return Karate.run("classpath:features");
+        return Karate.run(System.getProperty("features", "classpath:features").split(","));
     }
 }

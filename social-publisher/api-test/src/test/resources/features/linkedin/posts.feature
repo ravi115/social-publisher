@@ -74,7 +74,8 @@ Feature: LinkedIn posts
     And param video = sent.content.media.id
     When method get
     Then status 200
-    And match response.sha256 == call read('classpath:features/upload/sha.feature') { name: 'v.mp4', size: 5242880 }
+    * def expected = karate.call('classpath:features/upload/sha.feature', { name: 'v.mp4', size: 5242880 }).sha
+    And match response.sha256 == expected
     * url baseUrl
 
   Scenario: a video that LinkedIn cannot process is FAILED and nothing is posted
