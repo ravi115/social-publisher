@@ -1,6 +1,8 @@
 package com.socialpublisher.cloud.impl.client;
 
 import com.socialpublisher.cloud.api.PlatformAccount;
+import com.socialpublisher.cloud.api.instagram.ContainerStatus;
+import com.socialpublisher.cloud.api.instagram.InstagramPublisher;
 import com.socialpublisher.cloud.api.PlatformUrls;
 import com.socialpublisher.cloud.api.TokenSet;
 import java.time.Instant;
@@ -14,11 +16,15 @@ import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
 
 /** Facebook Login for Business, Unified login: the person picks an Instagram account of a business portfolio. */
-public class InstagramClient extends AbstractPlatformClient {
+public class InstagramClient extends AbstractPlatformClient implements InstagramPublisher {
     private static final Logger log = LoggerFactory.getLogger(InstagramClient.class);
 
     public InstagramClient(Map<String, String> appConfig, PlatformUrls urls, RestClient http) {
-        super(appConfig, urls, http);
+        this(appConfig, urls, http, http);
+    }
+
+    public InstagramClient(Map<String, String> appConfig, PlatformUrls urls, RestClient http, RestClient transfer) {
+        super(appConfig, urls, http, transfer);
     }
 
     @Override
@@ -71,5 +77,47 @@ public class InstagramClient extends AbstractPlatformClient {
 
     private String version() {
         return appConfig.get("api_version");
+    }
+
+    @Override
+    public String createContainer(String igUserId, Map<String, Object> fields, TokenSet tokens) {
+        return required(postJson(url(urls.apiUrl(), "/" + version() + "/" + igUserId + "/media", Map.of()), fields,
+                tokens.accessToken()), "id");
+    }
+
+    @Override
+    public ContainerStatus containerStatus(String containerId, TokenSet tokens) {
+        JsonNode node = get(url(urls.apiUrl(), "/" + version() + "/" + containerId,
+                Map.of("fields", "status_code,status")), tokens.accessToken());
+        return new ContainerStatus(required(node, "status_code"), text(node, "status"));
+    }
+
+    @Override
+    public String publish(String igUserId, String containerId, TokenSet tokens) {
+        return required(postJson(url(urls.apiUrl(), "/" + version() + "/" + igUserId + "/media_publish", Map.of()),
+                Map.of("creation_id", containerId), tokens.accessToken()), "id");
+    }
+
+    @Override
+    public JsonNode media(String mediaId, TokenSet tokens) {
+        return get(url(urls.apiUrl(), "/" + version() + "/" + mediaId,
+                Map.of("fields", "id,permalink,media_type,media_product_type,timestamp")), tokens.accessToken());
+    }
+
+    @Override
+    public JsonNode recentMedia(String igUserId, Integer limit, String after, TokenSet tokens) {
+        Map<String, String> query = new LinkedHashMap<>();
+        query.put("fields", "id,caption,media_type,media_product_type,permalink,timestamp,thumbnail_url,media_url");
+        query.put("limit", String.valueOf(limit == null ? 25 : limit));
+        if (after != null && !after.isBlank()) {
+            query.put("after", after);
+        }
+        return get(url(urls.apiUrl(), "/" + version() + "/" + igUserId + "/media", query), tokens.accessToken());
+    }
+
+    private JsonNode postJson(java.net.URI uri, Object body, String bearer) {
+        return call(() -> http.post().uri(uri).header("Authorization", "Bearer " + bearer)
+                .contentType(org.springframework.http.MediaType.APPLICATION_JSON).body(body)
+                .retrieve().toEntity(String.class));
     }
 }

@@ -12,5 +12,7 @@ ext.libs = [
     postgres: 'org.postgresql:postgresql',
     swaggerUi: "org.springdoc:springdoc-openapi-starter-webmvc-ui:${springdocVersion}",
     test: 'org.springframework.boot:spring-boot-starter-webmvc-test',
+    jackson: 'tools.jackson.core:jackson-databind',
+    httpClient: 'org.apache.httpcomponents.client5:httpclient5',
     junitLauncher: 'org.junit.platform:junit-platform-launcher'
 ]

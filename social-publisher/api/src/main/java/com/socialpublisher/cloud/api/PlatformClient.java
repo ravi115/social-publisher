@@ -11,4 +11,9 @@ public interface PlatformClient {
     TokenSet exchangeCode(String code, String redirectUri);
 
     List<PlatformAccount> accounts(TokenSet tokens);
+
+    /** A fresh access token from the refresh token; the same tokens when the platform has none to renew. */
+    default TokenSet refresh(TokenSet tokens) {
+        return tokens;
+    }
 }

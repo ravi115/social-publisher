@@ -2,6 +2,8 @@ dependencies {
     api project(':api')
     implementation libs.webmvc
     implementation libs.jpa
+    implementation libs.httpClient
+    implementation libs.jackson
     runtimeOnly libs.h2
     runtimeOnly libs.postgres
     runtimeOnly libs.mysql
