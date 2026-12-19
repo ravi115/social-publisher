@@ -25,6 +25,6 @@ public class YouTubeDefinition implements PlatformDefinition {
 
     @Override
     public List<Operation> operations() {
-        return List.of(Operation.PUBLISH, Operation.GET, Operation.DELETE);
+        return List.of(Operation.PUBLISH, Operation.GET, Operation.LIST, Operation.CHANGE, Operation.DELETE);
     }
 }

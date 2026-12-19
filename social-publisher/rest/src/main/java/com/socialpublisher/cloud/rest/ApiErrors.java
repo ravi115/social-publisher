@@ -3,7 +3,9 @@ package com.socialpublisher.cloud.rest;
 import com.socialpublisher.cloud.api.ConflictException;
 import com.socialpublisher.cloud.api.InvalidRequestException;
 import com.socialpublisher.cloud.api.NotFoundException;
+import com.socialpublisher.cloud.api.PlatformCallException;
 import com.socialpublisher.cloud.api.PlatformType;
+import com.socialpublisher.cloud.api.upload.UploadError;
 import com.socialpublisher.cloud.api.PlatformUnavailableException;
 import com.socialpublisher.cloud.rest.base.model.Platform;
 import java.util.Arrays;
@@ -46,6 +48,22 @@ public class ApiErrors extends ResponseEntityExceptionHandler {
     @ExceptionHandler(PlatformUnavailableException.class)
     ProblemDetail unavailable(PlatformUnavailableException e) {
         return problem(HttpStatus.SERVICE_UNAVAILABLE, e);
+    }
+
+    /** A single call to a platform (get, list, change, delete) that the platform refused or did not answer. */
+    @ExceptionHandler(PlatformCallException.class)
+    ProblemDetail platformCall(PlatformCallException e) {
+        log.warn("Platform call failed", e);
+        UploadError error = UploadError.of(e);
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_GATEWAY, error.detail());
+        problem.setProperty("source", error.source().name());
+        if (error.status() > 0) {
+            problem.setProperty("platform_status", error.status());
+        }
+        if (!error.platformError().isEmpty()) {
+            problem.setProperty("platform_error", error.platformError());
+        }
+        return problem;
     }
 
     @ExceptionHandler(Exception.class)

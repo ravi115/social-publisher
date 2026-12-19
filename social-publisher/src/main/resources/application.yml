@@ -24,6 +24,20 @@ app:
   oauth-redirect-base: ${OAUTH_REDIRECT_BASE:}
   # Where the browser goes after a sign-in; default: the root of oauth-redirect-base
   ui-url: ${APP_UI_URL:}
+  http:
+    max-total: 200
+    max-per-route: 100
+    time-to-live-seconds: 600
+    validate-after-inactivity-ms: 2000
+    connect-timeout-seconds: 10
+    api-timeout-seconds: 60
+  uploads:
+    poll-seconds: ${APP_UPLOADS_POLL_SECONDS:5}
+    check-seconds: ${APP_UPLOADS_CHECK_SECONDS:10}
+    max-concurrent: 50
+    lease-seconds: ${APP_UPLOADS_LEASE_SECONDS:120}
+    chunk-mb: 32
+    transfer-timeout-seconds: 1200
   platforms:
     youtube:
       authorize-url: ${APP_YOUTUBE_AUTHORIZE_URL:https://accounts.google.com}

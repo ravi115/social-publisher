@@ -20,11 +20,12 @@ public class LinkedInDefinition implements PlatformDefinition {
 
     @Override
     public List<PostType> postTypes() {
-        return List.of(PostType.TEXT, PostType.IMAGE, PostType.CAROUSEL, PostType.VIDEO);
+        return List.of(PostType.TEXT, PostType.IMAGE, PostType.VIDEO, PostType.DOCUMENT, PostType.ARTICLE,
+                PostType.POLL, PostType.RESHARE);
     }
 
     @Override
     public List<Operation> operations() {
-        return List.of(Operation.PUBLISH, Operation.DELETE);
+        return List.of(Operation.PUBLISH, Operation.GET, Operation.CHANGE, Operation.DELETE);
     }
 }

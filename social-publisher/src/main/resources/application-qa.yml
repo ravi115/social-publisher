@@ -1,0 +1,13 @@
+# Profile "qa": the same image, a throwaway database, the mock platforms and short timers.
+# DB_URL, APP_<PLATFORM>_*_URL, the keys and the files are set by api-test/run.sh.
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:h2:mem:qa;DB_CLOSE_DELAY=-1}
+app:
+  uploads:
+    poll-seconds: 1
+    check-seconds: 1
+    lease-seconds: 6
+logging:
+  level:
+    com.socialpublisher: DEBUG

@@ -25,6 +25,6 @@ public class InstagramDefinition implements PlatformDefinition {
 
     @Override
     public List<Operation> operations() {
-        return List.of(Operation.PUBLISH, Operation.GET);
+        return List.of(Operation.PUBLISH, Operation.GET, Operation.LIST);
     }
 }

@@ -670,7 +670,7 @@ paths:
   /api/accounts/{id}/linkedin/posts/{post_id}:
     parameters:
     - { $ref: '#/components/parameters/AccountId' }
-    - { name: post_id, in: path, required: true, description: The post URN, URL-encoded, schema: { type: string } }
+    - { name: post_id, in: path, required: true, description: 'The post URN, URL-encoded', schema: { type: string } }
     get:
       tags: [LinkedIn]
       operationId: getLinkedInPost
@@ -711,7 +711,7 @@ paths:
       operationId: deleteLinkedInPost
       summary: Delete a post
       responses:
-        '204': { description: Deleted, also when it was already gone }
+        '204': { description: 'Deleted, also when it was already gone' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
