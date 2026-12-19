@@ -276,6 +276,7 @@ Every upload, on every platform, works the same way:
 | Method | Path | Does |
 |---|---|---|
 | GET | `/api/accounts/{id}/uploads/{upload_id}` | Status of an upload |
+| GET | `/api/accounts/{id}/uploads` | List the account's uploads, newest first |
 
 ```http
 GET /api/accounts/{id}/uploads/{upload_id}
@@ -303,7 +304,18 @@ X-API-Key: <key>
 | `PUBLISHED` | Done; `media_id` and `permalink` are set |
 | `FAILED` | Stopped; `error` says why |
 
-`404` if the upload does not exist for that account.
+`404` if the upload does not exist for that account. Uploads older than 30 days are found too: they are moved to a history table and read from there ([database](database.md#upload_archive)).
+
+### List uploads
+```http
+GET /api/accounts/{id}/uploads?status=FAILED&page=0&size=50
+X-API-Key: <key>
+```
+`status` and `post_type` are optional filters; `size` is at most 200. **Response** `200`
+```json
+{ "items": [ { "upload_id": "...", "post_type": "REEL", "status": "PUBLISHED", "permalink": "...", "created_at": "..." } ], "page": 0, "size": 50, "total": 1 }
+```
+Each item has the fields of the status call. It reads both the live and the history table, for the dashboard.
 
 ### Failures
 The platform's own error is kept and returned unchanged, so the caller knows what to do:

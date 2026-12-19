@@ -7,6 +7,7 @@ erDiagram
     platform ||--o{ account : "platform_id"
     platform ||--o{ oauth_state : "platform_id"
     account ||--o{ upload : "account_id"
+    account ||--o{ upload_archive : "account_id"
 ```
 
 ## platform
@@ -172,7 +173,29 @@ Index: (`status`, `next_run_at`), used by the workers. No token is stored here; 
 | `PUBLISHED` | Done; `media_id` and `permalink` set | Everything |
 | `FAILED` | Stopped; `error` says why | Anything up to the failure |
 
-Disconnecting an account deletes its uploads. It is refused with `409` while one is `ACCEPTED`, `PROCESSING` or `PUBLISHING`.
+Disconnecting an account deletes its uploads and archived uploads. It is refused with `409` while one is `ACCEPTED`, `PROCESSING` or `PUBLISHING`.
+
+### upload_archive
+The cold store: finished uploads older than 30 days, kept for the dashboard and history. It keeps what is worth looking at later and drops what only the running upload needed.
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| `account_id` | uuid | no | Primary key, part 1. Foreign key to `account.id` |
+| `id` | uuid | no | Primary key, part 2: the same `upload_id` as in `upload` |
+| `post_type` | varchar(16) | no | |
+| `status` | varchar(16) | no | `PUBLISHED` or `FAILED` |
+| `media_id` | varchar(64) | yes | |
+| `permalink` | varchar(2048) | yes | |
+| `error` | clob | yes | |
+| `created_at` | timestamp | no | When the upload was accepted |
+| `finished_at` | timestamp | no | The `updated_at` of the upload when it ended |
+| `archived_at` | timestamp | no | When it was moved |
+
+Not copied: `request` (it holds signed file URLs that have long expired), the container IDs, and the scheduling columns.
+
+**Moving rows.** A scheduled job on every replica (`app.uploads.archive-cron`, default daily at 03:00) moves `PUBLISHED` and `FAILED` rows whose `updated_at` is older than `app.uploads.keep-days` (default 30). It works in batches of 500: copy the batch into `upload_archive`, delete it from `upload`, in one transaction. The primary key makes a copy that two replicas try at once harmless: one commits, the other rolls back and its rows are picked up on the next run. Unfinished uploads are never moved. The archive is not deleted from.
+
+Reading an upload by ID looks in `upload`, then in `upload_archive`.
 
 ## Engine
 H2 by default; PostgreSQL or MySQL through `DB_URL`. Tables are created and updated at startup by JPA/Hibernate; no Flyway. JSON is stored as text so all three behave the same. All tables use one connection pool ([architecture](architecture.md#pools-and-threads)).

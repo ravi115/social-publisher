@@ -573,7 +573,20 @@ classDiagram
     +update(UploadKey key, UploadChange change) void
     +hasActive(UUID accountId) boolean
     +deleteByAccount(UUID accountId) void
+    +list(UUID accountId, UploadFilter filter, Pageable page) Page~Upload~
   }
+  class UploadArchiver {
+    -UploadRepository uploads
+    -UploadArchiveRepository archive
+    +archive() void
+  }
+  class UploadArchiveRepository {
+    +moveFinishedBefore(Instant cutoff, int batch) int
+    +find(UUID accountId, UUID uploadId) Optional~Upload~
+    +list(UUID accountId, UploadFilter filter, Pageable page) Page~Upload~
+    +deleteByAccount(UUID accountId) void
+  }
+  UploadArchiver --> UploadArchiveRepository
   class UploadJpaRepository {
     <<interface>>
     +findDue(Instant now, Pageable page) List~UploadEntity~
@@ -609,6 +622,8 @@ classDiagram
 - `claim` is one `UPDATE ... SET claimed_until = :until WHERE account_id = :a AND id = :id AND (claimed_until IS NULL OR claimed_until < :now)`. It returns `1` for the one replica that got the row and `0` for the others. It works the same on H2, PostgreSQL and MySQL.
 - `claimDue` takes rows with `next_run_at <= now` and a status that is not `PUBLISHED` or `FAILED`, skips an account that already has a claimed row, and claims them one by one.
 - `update` writes the result of a step (status, ids, `next_run_at`, `attempts`, `error`) and clears `claimed_until`, in one short transaction.
+
+`UploadArchiver.archive()` is `@Scheduled(cron = "${app.uploads.archive-cron}")`. It calls `moveFinishedBefore(now - keep-days, 500)` until it returns `0`. `moveFinishedBefore` copies a batch of `PUBLISHED` or `FAILED` rows to `upload_archive` and deletes them from `upload` in one transaction; a primary key clash means another replica did it, and the transaction is rolled back. `UploadService.get` and `list` read `upload` first, then `upload_archive`.
 
 ### Worker
 ```mermaid
@@ -687,6 +702,8 @@ Publishing is the only step that must not run twice, and it is the only one that
 | `app.uploads.check-seconds` | 10 | Wait between checks of a processing container |
 | `app.uploads.max-concurrent` | 50 | Steps running at once on one replica |
 | `app.uploads.lease-seconds` | 120 | How long a claimed row stays held if the replica dies |
+| `app.uploads.keep-days` | 30 | Finished uploads older than this are moved to `upload_archive` |
+| `app.uploads.archive-cron` | `0 0 3 * * *` | When the move runs (daily, 03:00) |
 | `spring.datasource.hikari.maximum-pool-size` | 10 | The one database pool |
 
 Meta's guide suggests checking a container once a minute; 10 seconds worked in the test on 2026-12-19, and the value is configurable.
@@ -723,3 +740,4 @@ JUnit, Mockito and AssertJ, in the module of the class under test. API level cas
 | `UploadRepository` | One replica wins a claim; a claimed row is skipped until the lease ends; no lookup without the account ID; same `id` under another account is not found |
 | `UploadWorker` | Each status runs its step; a failing step leaves the row retryable; slot limit respected; one running step per account |
 | `InstagramUploader` | Create, check and publish calls with the caller's fields unchanged; `PUBLISHING` after a crash asks Instagram first and does not publish twice; `4xx` fails at once; `5xx` retries with the delays |
+| `UploadArchiver` | Only `PUBLISHED` and `FAILED` rows older than `keep-days` move; unfinished rows stay; copy and delete in one transaction; a second replica running at once creates no duplicate; `get` and `list` find archived uploads |

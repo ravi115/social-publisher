@@ -55,6 +55,7 @@ flowchart LR
 - **Workers.** Every replica runs a scheduled task that takes due rows with one conditional update (`claimed_until`). Only one replica gets a given row, and it expires by itself if the replica dies.
 - **Publish at most once.** A row is marked `PUBLISHING` before the publish call. After a crash, Instagram is asked about the container first; if it is already published, nothing is sent again.
 - **No duplicate checks.** The same request sent twice is two uploads: that is the caller's decision, as it is on Instagram.
+- **History.** A daily job moves finished uploads older than 30 days to `upload_archive`, so the live table stays small and the dashboard still has the history.
 - **Errors.** Instagram's error is stored on the row and returned unchanged by the status call.
 
 ### Pools and threads
