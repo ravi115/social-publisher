@@ -69,6 +69,26 @@ public class AccountRepository {
         return jpa.existsByPlatform_Id(platformId);
     }
 
+    /** The decrypted tokens of an account. Only the upload worker and the post services call this. */
+    public Optional<TokenSet> tokens(UUID id) {
+        return jpa.findById(id).map(e -> new TokenSet(cipher.decrypt(e.accessToken),
+                e.refreshToken == null ? null : cipher.decrypt(e.refreshToken), e.tokenIssuedAt, e.expiresAt,
+                Arrays.stream(e.scopes.split(" ")).filter(x -> !x.isBlank()).toList()));
+    }
+
+    /** Stores a renewed access token; the refresh token is kept when the platform does not send a new one. */
+    public void updateTokens(UUID id, TokenSet tokens) {
+        AccountEntity e = jpa.findById(id).orElseThrow();
+        e.accessToken = cipher.encrypt(tokens.accessToken());
+        if (tokens.refreshToken() != null) {
+            e.refreshToken = cipher.encrypt(tokens.refreshToken());
+        }
+        e.tokenIssuedAt = tokens.issuedAt().truncatedTo(ChronoUnit.MICROS);
+        e.expiresAt = tokens.expiresAt() == null ? null : tokens.expiresAt().truncatedTo(ChronoUnit.MICROS);
+        e.updatedAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
+        jpa.saveAndFlush(e);
+    }
+
     public void deleteById(UUID id) {
         jpa.deleteById(id);
     }
