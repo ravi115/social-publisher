@@ -26,7 +26,19 @@ public final class UploadModels {
 
     /** The generated request model back to the caller's JSON, extra fields included. */
     public static JsonNode body(Object model) {
-        return JSON.valueToTree(model);
+        JsonNode tree = JSON.valueToTree(model);
+        withoutNulls(tree);
+        return tree;
+    }
+
+    /** A field the caller did not send is absent, never null: the platform would read null as a value. */
+    private static void withoutNulls(JsonNode node) {
+        if (node instanceof tools.jackson.databind.node.ObjectNode object) {
+            object.propertyNames().stream().filter(n -> object.get(n).isNull()).toList().forEach(object::remove);
+            object.forEach(UploadModels::withoutNulls);
+        } else if (node.isArray()) {
+            node.forEach(UploadModels::withoutNulls);
+        }
     }
 
     public static ResponseEntity<UploadAccepted> accepted(Upload upload) {
