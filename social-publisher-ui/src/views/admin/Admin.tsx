@@ -1,51 +1,72 @@
 import { useState, type FormEvent } from 'react'
-import { api, type AppConfig, type Registration, type SupportedPlatform } from '../api'
-import { Logo, PLATFORMS } from '../platforms'
-import { useData } from '../useData'
+import { api, type Account, type AppConfig, type Registration, type SupportedPlatform } from '../../api'
+import { Confirm } from '../../components/Dialog'
+import { ErrorText, Loading } from '../../components/Feedback'
+import { SignInNote, signInState } from '../../components/SignInNote'
+import { PlatformLogo } from '../../components/PlatformLogo'
+import { useData } from '../../hooks/useData'
+import { PLATFORMS } from '../../lib/platforms'
+import type { Go } from '../../App'
+import { Checklist } from './Checklist'
 
-const load = () => Promise.all([api.supported(), api.registrations()])
+const load = () => Promise.all([api.supported(), api.registrations(), api.accounts()])
 type Run = (change: () => Promise<unknown>) => Promise<boolean>
 
-export function Admin({ onUnauthorized }: { onUnauthorized: () => void }) {
+export function Admin({ onUnauthorized, go }: { onUnauthorized: () => void; go: Go }) {
   const { data, error, run } = useData(load, onUnauthorized)
 
-  if (!data) return <p className={error ? 'error' : 'muted'}>{error || 'Loading…'}</p>
-  const [platforms, registrations] = data
+  if (!data) return <Loading error={error} />
+  const [platforms, registrations, accounts] = data
 
   return (
     <>
-      <h1>Platform setup</h1>
-      <p className="muted">
-        Enter each developer app’s details. Register the callback URL shown here in that platform’s developer portal.
+      <p className="muted lead">
+        Set up each platform once: follow its checklist, enter the developer app's details, and register the callback URL in that platform's developer portal.
       </p>
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
-      {platforms.map((p) => (
-        <PlatformCard key={p.platform} platform={p} registration={registrations.find((r) => r.platform === p.platform)} run={run} />
-      ))}
+      <ErrorText>{error}</ErrorText>
+      <div className="admin-grid">
+        {platforms.map((p) => (
+          <PlatformCard
+            key={p.platform}
+            platform={p}
+            registration={registrations.find((r) => r.platform === p.platform)}
+            accounts={accounts}
+            run={run}
+            go={go}
+          />
+        ))}
+      </div>
     </>
   )
 }
 
-function PlatformCard({ platform, registration, run }: { platform: SupportedPlatform; registration?: Registration; run: Run }) {
+function PlatformCard({
+  platform,
+  registration,
+  accounts,
+  run,
+  go,
+}: {
+  platform: SupportedPlatform
+  registration?: Registration
+  accounts: Account[]
+  run: Run
+  go: Go
+}) {
   const { name, defaults } = PLATFORMS[platform.platform]
   const [editing, setEditing] = useState(false)
   const [message, setMessage] = useState('')
+  const [deleting, setDeleting] = useState(false)
 
   const save = async (config: AppConfig) => {
-    const saved = await run(() =>
-      registration ? api.update(registration.platform, config) : api.register(platform.platform, config),
-    )
+    const saved = await run(() => (registration ? api.update(registration.platform, config) : api.register(platform.platform, config)))
     if (saved) setEditing(false)
   }
 
   return (
-    <section className="card platform">
+    <section className="card platform" aria-label={name}>
       <div className="head">
-        <Logo platform={platform.platform} />
+        <PlatformLogo platform={platform.platform} size={40} />
         <div className="who">
           <h2>{name}</h2>
           <span className="muted">{platform.post_types.join(', ').toLowerCase()}</span>
@@ -54,6 +75,16 @@ function PlatformCard({ platform, registration, run }: { platform: SupportedPlat
           {!registration ? 'Not registered' : registration.enabled ? 'Enabled' : 'Disabled'}
         </span>
       </div>
+
+      <Checklist platform={platform.platform} registration={registration} accounts={accounts} go={go} onRegister={() => setEditing(true)} />
+
+      {accounts
+        .filter((a) => a.platform === platform.platform && signInState(a))
+        .map((a) => (
+          <p className="small" key={a.id}>
+            <strong>{a.display_name}</strong>: <SignInNote account={a} />
+          </p>
+        ))}
 
       <p className="callback">
         <span className="muted">Callback URL</span>
@@ -82,10 +113,7 @@ function PlatformCard({ platform, registration, run }: { platform: SupportedPlat
               <button onClick={() => run(() => api.setStatus(registration.platform, true))}>Enable</button>
             ))}
           {registration && (
-            <button
-              className="danger"
-              onClick={() => window.confirm(`Delete the ${name} registration?`) && run(() => api.remove(registration.platform))}
-            >
+            <button className="danger" onClick={() => setDeleting(true)}>
               Delete
             </button>
           )}
@@ -97,6 +125,17 @@ function PlatformCard({ platform, registration, run }: { platform: SupportedPlat
           initial={{ ...defaults, ...registration?.app_config }}
           onSave={save}
           onCancel={() => setEditing(false)}
+        />
+      )}
+      {deleting && registration && (
+        <Confirm
+          title={`Delete the ${name} registration?`}
+          text="The saved developer-app details are removed. This is refused while accounts are still connected: disconnect them first."
+          action="Delete"
+          onClose={() => setDeleting(false)}
+          onConfirm={async () => {
+            await run(() => api.remove(registration.platform))
+          }}
         />
       )}
     </section>
@@ -123,7 +162,7 @@ function ConfigForm(props: {
   return (
     <form onSubmit={submit}>
       {props.keys.map((key) => (
-        <div key={key}>
+        <div className="field" key={key}>
           <label htmlFor={`${props.id}-${key}`}>{key}</label>
           <input
             id={`${props.id}-${key}`}

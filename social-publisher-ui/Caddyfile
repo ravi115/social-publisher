@@ -2,7 +2,7 @@
 # TLS is automatic: a local certificate for localhost, a public one for a real domain.
 {$SITE_ADDRESS:https://localhost} {
 	header {
-		Content-Security-Policy "default-src 'self'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'self'"
+		Content-Security-Policy "default-src 'self'; img-src 'self' data: https:; media-src 'self' https:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'self'"
 		Referrer-Policy no-referrer
 		X-Content-Type-Options nosniff
 	}

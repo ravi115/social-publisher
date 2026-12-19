@@ -1,11 +1,30 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { api, ApiError, forgetKey, storedKey, storeKey, type Platform } from './api'
-import { PLATFORMS } from './platforms'
-import { chooseTheme, storedTheme, type Theme } from './theme'
-import { Admin } from './views/Admin'
-import { Connect } from './views/Connect'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { FiBookOpen, FiGrid, FiLogOut, FiMenu, FiSearch, FiSettings, FiUploadCloud, FiUsers, FiList, FiX } from 'react-icons/fi'
+import { forgetKey, storedKey, API_ROOT, type Platform } from './api'
+import { PLATFORMS } from './lib/platforms'
+import { chooseTheme, storedTheme, type Theme } from './theme/theme'
+import { Accounts } from './views/accounts/Accounts'
+import { Admin } from './views/admin/Admin'
+import { Developers } from './views/Developers'
+import { Home } from './views/home/Home'
+import { KeyGate } from './views/KeyGate'
+import { Upload } from './views/upload/Upload'
+import { Uploads } from './views/Uploads'
 
-type View = 'connect' | 'admin'
+export type ViewId = 'home' | 'upload' | 'uploads' | 'accounts' | 'admin' | 'developers'
+/** Where a link into a view wants it to start (for example the account to upload to). */
+export interface Go {
+  (view: ViewId, accountId?: string): void
+}
+
+const VIEWS: { id: ViewId; label: string; icon: ReactNode }[] = [
+  { id: 'home', label: 'Home', icon: <FiGrid /> },
+  { id: 'upload', label: 'Upload', icon: <FiUploadCloud /> },
+  { id: 'uploads', label: 'Uploads', icon: <FiList /> },
+  { id: 'accounts', label: 'Accounts', icon: <FiUsers /> },
+  { id: 'admin', label: 'Admin', icon: <FiSettings /> },
+  { id: 'developers', label: 'Developers', icon: <FiBookOpen /> },
+]
 
 const RESULTS: Record<string, string> = {
   cancelled: 'Sign-in was cancelled.',
@@ -28,13 +47,23 @@ function signInResult() {
 
 const RESULT = signInResult()
 
+function viewFromHash(): ViewId {
+  const id = window.location.hash.replace('#', '') as ViewId
+  return VIEWS.some((v) => v.id === id) ? id : RESULT ? 'accounts' : 'home'
+}
+
 export function App() {
   const [signedIn, setSignedIn] = useState(() => storedKey() !== null)
-  const [view, setView] = useState<View>(() => (window.location.hash === '#admin' ? 'admin' : 'connect'))
+  const [view, setView] = useState<ViewId>(viewFromHash)
+  const [accountId, setAccountId] = useState<string>()
   const [result, setResult] = useState(RESULT)
+  const [navOpen, setNavOpen] = useState(false)
 
   useEffect(() => {
-    if (RESULT) window.history.replaceState(null, '', window.location.pathname)
+    if (RESULT) window.history.replaceState(null, '', `${window.location.pathname}#accounts`)
+    const onHash = () => setView(viewFromHash())
+    window.addEventListener('hashchange', onHash)
+    return () => window.removeEventListener('hashchange', onHash)
   }, [])
 
   const signOut = useCallback(() => {
@@ -42,62 +71,141 @@ export function App() {
     setSignedIn(false)
   }, [])
 
-  const show = (next: View) => {
+  const go = useCallback<Go>((next, account) => {
+    setAccountId(account)
     setView(next)
-    window.history.replaceState(null, '', `#${next}`)
+    setNavOpen(false)
+    window.history.pushState(null, '', `#${next}`)
+    window.scrollTo({ top: 0 })
+  }, [])
+
+  const current = VIEWS.find((v) => v.id === view)!
+
+  if (!signedIn) {
+    return (
+      <div className="gate-page">
+        <div className="gate-top">
+          <ThemeSetting />
+        </div>
+        <KeyGate onDone={() => setSignedIn(true)} />
+      </div>
+    )
   }
 
   return (
-    <div className="shell">
-      <header>
+    <div className={`shell ${navOpen ? 'nav-open' : ''}`}>
+      <a className="skip" href="#content">
+        Skip to content
+      </a>
+      <aside className="sidebar" aria-label="Main">
         <div className="brand">
-          <img src="/icon.svg" alt="" width="36" height="36" />
+          <img src="/icon.svg" alt="" width="34" height="34" />
           <span>social-publisher</span>
+          <button type="button" className="icon-btn only-narrow" onClick={() => setNavOpen(false)} aria-label="Close menu">
+            <FiX aria-hidden="true" />
+          </button>
         </div>
-        <div className="tools">
-          {signedIn && (
-            <nav aria-label="Sections">
-              <button aria-current={view === 'connect' ? 'page' : undefined} onClick={() => show('connect')}>
-                Connect apps
-              </button>
-              <button aria-current={view === 'admin' ? 'page' : undefined} onClick={() => show('admin')}>
-                Admin
-              </button>
-              <button className="quiet" onClick={signOut}>
-                Forget key
-              </button>
-            </nav>
-          )}
+        <nav aria-label="Sections">
+          <ul>
+            {VIEWS.map((v) => (
+              <li key={v.id}>
+                <a
+                  href={`#${v.id}`}
+                  aria-current={v.id === view ? 'page' : undefined}
+                  onClick={(event) => {
+                    event.preventDefault()
+                    go(v.id)
+                  }}
+                >
+                  <span className="nav-icon" aria-hidden="true">
+                    {v.icon}
+                  </span>
+                  {v.label}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+        <p className="side-foot muted">Key kept in this tab only.</p>
+      </aside>
+      {navOpen && <div className="scrim" onClick={() => setNavOpen(false)} aria-hidden="true" />}
+
+      <div className="page">
+        <header className="topbar">
+          <button type="button" className="icon-btn only-narrow" onClick={() => setNavOpen(true)} aria-label="Open menu">
+            <FiMenu aria-hidden="true" />
+          </button>
+          <h1 className="page-title">{current.label}</h1>
+          <GoTo go={go} />
           <ThemeSetting />
-        </div>
-      </header>
-      <main>
-        {result && (
-          <div className={`banner ${result.ok ? 'ok' : 'bad'}`} role="status">
-            <span>{result.text}</span>
-            <button className="quiet" onClick={() => setResult(null)}>
-              Dismiss
-            </button>
-          </div>
-        )}
-        {!signedIn ? (
-          <KeyGate onDone={() => setSignedIn(true)} />
-        ) : view === 'admin' ? (
-          <Admin onUnauthorized={signOut} />
-        ) : (
-          <Connect onUnauthorized={signOut} goToAdmin={() => show('admin')} />
-        )}
-      </main>
+          <a className="icon-btn" href={`${API_ROOT}/swagger-ui.html`} target="_blank" rel="noreferrer" aria-label="Swagger UI (opens in a new tab)" title="Swagger UI">
+            <FiBookOpen aria-hidden="true" />
+          </a>
+          <button type="button" className="icon-btn" onClick={signOut} aria-label="Forget key" title="Forget key">
+            <FiLogOut aria-hidden="true" />
+          </button>
+        </header>
+        <main id="content" tabIndex={-1}>
+          {result && (
+            <div className={`banner ${result.ok ? 'ok' : 'bad'}`} role="status">
+              <span>{result.text}</span>
+              <button type="button" className="quiet" onClick={() => setResult(null)}>
+                Dismiss
+              </button>
+            </div>
+          )}
+          {view === 'home' && <Home onUnauthorized={signOut} go={go} />}
+          {view === 'upload' && <Upload onUnauthorized={signOut} go={go} accountId={accountId} />}
+          {view === 'uploads' && <Uploads onUnauthorized={signOut} accountId={accountId} go={go} />}
+          {view === 'accounts' && <Accounts onUnauthorized={signOut} go={go} accountId={accountId} />}
+          {view === 'admin' && <Admin onUnauthorized={signOut} go={go} />}
+          {view === 'developers' && <Developers />}
+        </main>
+      </div>
     </div>
+  )
+}
+
+/** The header search: jumps to a section. */
+function GoTo({ go }: { go: Go }) {
+  const [text, setText] = useState('')
+  const options = useMemo(() => VIEWS.map((v) => v.label), [])
+  return (
+    <form
+      className="goto"
+      role="search"
+      onSubmit={(event) => {
+        event.preventDefault()
+        const q = text.trim().toLowerCase()
+        const hit = VIEWS.find((v) => v.label.toLowerCase() === q) ?? VIEWS.find((v) => v.label.toLowerCase().startsWith(q) && q)
+        if (hit) {
+          go(hit.id)
+          setText('')
+        }
+      }}
+    >
+      <label htmlFor="goto" className="sr-only">
+        Go to a section
+      </label>
+      <input id="goto" list="goto-list" placeholder="Go to…" value={text} onChange={(e) => setText(e.target.value)} />
+      <datalist id="goto-list">
+        {options.map((o) => (
+          <option key={o} value={o} />
+        ))}
+      </datalist>
+      <button type="submit" className="icon-btn raised" aria-label="Go">
+        <FiSearch aria-hidden="true" />
+      </button>
+    </form>
   )
 }
 
 function ThemeSetting() {
   const [theme, setTheme] = useState(storedTheme)
-
   return (
     <select
       aria-label="Theme"
+      className="theme-select"
       value={theme}
       onChange={(event) => {
         const next = event.target.value as Theme
@@ -109,44 +217,5 @@ function ThemeSetting() {
       <option value="light">Light theme</option>
       <option value="dark">Dark theme</option>
     </select>
-  )
-}
-
-function KeyGate({ onDone }: { onDone: () => void }) {
-  const [key, setKey] = useState('')
-  const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
-
-  const submit = async (event: FormEvent) => {
-    event.preventDefault()
-    setBusy(true)
-    setError('')
-    storeKey(key.trim())
-    try {
-      await api.supported()
-      onDone()
-    } catch (e) {
-      forgetKey()
-      setError(e instanceof ApiError && e.status === 401 ? 'That key is not correct.' : (e as Error).message)
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  return (
-    <form className="card gate" onSubmit={submit}>
-      <h1>Enter your API key</h1>
-      <p className="muted">It is the APP_API_KEY of this installation and stays in this browser tab only.</p>
-      <label htmlFor="api-key">API key</label>
-      <input id="api-key" type="password" autoComplete="off" required value={key} onChange={(e) => setKey(e.target.value)} />
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
-      <button className="primary" disabled={busy}>
-        {busy ? 'Checking…' : 'Continue'}
-      </button>
-    </form>
   )
 }
