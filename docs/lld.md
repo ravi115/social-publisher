@@ -1074,6 +1074,7 @@ Done by each platform's `RequestValidator` before the row is saved. Only what we
 | `app.uploads.check-seconds` | 10 | Wait between checks of something the platform is processing |
 | `app.uploads.max-concurrent` | 50 | Steps running at once on one replica |
 | `app.uploads.lease-seconds` | 120 | How long a claimed row stays held if the replica dies. A running step extends it every quarter of this |
+| `app.uploads.transfer-timeout-seconds` | 600 | Timeout of one file piece (send or read). The API-call timeout stays 30 s |
 | `app.uploads.chunk-mb` | 32 | Most file bytes one step sends (YouTube and LinkedIn video). A crash loses at most this much |
 | `spring.datasource.hikari.maximum-pool-size` | 10 | The one database pool |
 
@@ -1083,7 +1084,7 @@ Meta's guide suggests checking a container once a minute; 10 seconds worked in t
 - **Java 25, Spring Boot 4.2.0, Tomcat 11** (WAR in `tomcat:11.0-jre25-temurin`). `application.yml` already has `spring.threads.virtual.enabled: true`: Spring's executors and scheduler use virtual threads, also in a WAR. Tomcat's own request threads are not changed by it (that would be `useVirtualThreads` on the Tomcat executor in `server.xml`); uploads do not run on them.
 - Java 24 and later no longer pin a virtual thread inside `synchronized` code, so a blocking platform call is cheap.
 - **One `DataSource`** (HikariCP) for every table. Virtual threads can outnumber its connections, so steps keep transactions short and take no connection while a platform call runs.
-- **One shared `RestClient`** (in `PlatformClientFactory`) for every platform call and file read.
+- **One `HttpClient`, two `RestClient`s** (in `PlatformClientFactory`). The `HttpClient` is the one connection pool: it reuses connections per host and sets no size of its own. The first `RestClient` (connect 10 s, read 30 s, as today) is for API calls. The second, with `app.uploads.transfer-timeout-seconds`, is for file pieces and file reads: the read timeout of the JDK client covers sending the body, so 30 s would cut a 32 MB piece on a slow link.
 
 **Library check.** `db-scheduler` 17.3.0 has a Spring Boot 4 starter (Java 17+), but its database list does not include H2, our default, and it would add a second table beside `upload`. So the design above keeps the schedule in `upload` itself (`next_run_at`, `claimed_until`), which works on H2, PostgreSQL and MySQL alike. If H2 stops being the default, `db-scheduler` could replace `claimDue` and `sweep`.
 
