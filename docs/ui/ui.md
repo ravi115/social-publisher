@@ -58,7 +58,11 @@ A platform that is not registered shows **Set up in Admin** instead. A disabled 
 Signing in with the same account again updates its row; it does not add a second one.
 
 ## 4. Connect apps: connected accounts
-The list shows each account with its name, username, status and "access until" date when the token expires.
+The list shows each account with its name, username and status. The platform sign-in has its own life, so the date is worded for what it means, never as "access until":
+- Sign-in renews itself (YouTube): no date.
+- More than 7 days left: "Reconnect by 12 Feb 2027 to keep publishing" in grey.
+- 7 days or fewer: the same line in amber, with a Reconnect button.
+- Passed: "Sign-in expired. Reconnect to publish." in red, with a Reconnect button; uploads for the account are refused until then.
 
 | Status | Meaning |
 |---|---|
