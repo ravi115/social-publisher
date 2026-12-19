@@ -22,6 +22,9 @@ Publishes to YouTube, LinkedIn and Instagram. Gradle multi-module Spring Boot 4.
 ## Layout and commands
 `social-publisher/` holds the app and the modules `api`, `impl`, `rest`, `rest-base`, `mcp`, `api-test`. `social-publisher-ui/` (beside it) is the web UI.
 `gradle build` in that folder (no wrapper). Docker: `docs/docker.md`.
+- Two environments from one image, chosen by the profile (`prod` default, `qa`): every test runs in `qa` first, and the tested image is the one released (`docs/test.md`).
+- Containers are grouped: resources (databases, LocalStack) in `local-ai-stack`, our services in `social-publisher`.
+- Packages: by feature, then platform; no platform class in a generic package (`docs/lld.md#packages`).
 
 ## Rules
 - Never log or return secrets or tokens.

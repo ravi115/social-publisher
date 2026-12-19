@@ -73,23 +73,23 @@ X-API-Key: <key>
 [
   { "platform": "YOUTUBE", "registered": false,
     "app_config": { "client_id": "", "client_secret": "", "scope": "" },
-    "post_types": ["VIDEO"], "operations": ["PUBLISH", "GET", "DELETE"] },
+    "post_types": ["VIDEO"], "operations": ["PUBLISH", "GET", "LIST", "CHANGE", "DELETE"] },
   { "platform": "LINKEDIN", "registered": true,
     "app_config": { "client_id": "", "client_secret": "", "scope": "", "Linkedin-Version": "", "X-Restli-Protocol-Version": "" },
-    "post_types": ["TEXT", "IMAGE", "CAROUSEL", "VIDEO"], "operations": ["PUBLISH", "DELETE"] },
+    "post_types": ["TEXT", "IMAGE", "VIDEO", "DOCUMENT", "ARTICLE", "POLL", "RESHARE"], "operations": ["PUBLISH", "GET", "CHANGE", "DELETE"] },
   { "platform": "INSTAGRAM", "registered": false,
     "app_config": { "client_id": "", "client_secret": "", "config_id": "", "api_version": "" },
-    "post_types": ["IMAGE", "REEL", "CAROUSEL", "STORY"], "operations": ["PUBLISH", "GET"] }
+    "post_types": ["IMAGE", "REEL", "CAROUSEL", "STORY"], "operations": ["PUBLISH", "GET", "LIST"] }
 ]
 ```
 | Field | Meaning |
 |---|---|
 | `registered` | Whether this installation has stored app credentials for the platform |
 | `app_config` | The keys to send when registering, with empty values |
-| `post_types` | What can be posted: `TEXT`, `IMAGE`, `CAROUSEL` (several items in one post), `VIDEO`, `REEL`, `STORY` |
-| `operations` | What we can do with a post on that platform: `PUBLISH`, `GET`, `DELETE` |
+| `post_types` | What can be posted: `TEXT`, `IMAGE`, `CAROUSEL` (several items in one post), `VIDEO`, `REEL`, `STORY`, `DOCUMENT`, `ARTICLE`, `POLL`, `RESHARE` |
+| `operations` | What we can do with a post on that platform: `PUBLISH`, `GET`, `LIST`, `CHANGE`, `DELETE` |
 
-`post_types` and `operations` come from the code: each platform's definition lists what it offers. You do not register them, and they are not stored in the database. Posting itself is a later part.
+`post_types` and `operations` come from the code: each platform's definition lists what it offers. You do not register them, and they are not stored in the database. Posting is described under [Platform operations](#platform-operations).
 
 Once a platform is registered, its entry also has `enabled` and, when disabled, `message`.
 

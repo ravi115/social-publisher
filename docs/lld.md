@@ -167,11 +167,17 @@ classDiagram
     VIDEO
     REEL
     STORY
+    DOCUMENT
+    ARTICLE
+    POLL
+    RESHARE
   }
   class Operation {
     <<enumeration>>
     PUBLISH
     GET
+    LIST
+    CHANGE
     DELETE
   }
   PlatformDefinition <|.. YouTubeDefinition
@@ -187,8 +193,8 @@ What each one returns:
 |---|---|---|---|
 | `platform()` | `YOUTUBE` | `LINKEDIN` | `INSTAGRAM` |
 | `appConfigKeys()` | `client_id`, `client_secret`, `scope` | `client_id`, `client_secret`, `scope`, `Linkedin-Version`, `X-Restli-Protocol-Version` | `client_id`, `client_secret`, `config_id`, `api_version` |
-| `postTypes()` | `VIDEO` | `TEXT`, `IMAGE`, `CAROUSEL`, `VIDEO` | `IMAGE`, `REEL`, `CAROUSEL`, `STORY` |
-| `operations()` | `PUBLISH`, `GET`, `DELETE` | `PUBLISH`, `DELETE` | `PUBLISH`, `GET` |
+| `postTypes()` | `VIDEO` | `TEXT`, `IMAGE`, `VIDEO`, `DOCUMENT`, `ARTICLE`, `POLL`, `RESHARE` | `IMAGE`, `REEL`, `CAROUSEL`, `STORY` |
+| `operations()` | `PUBLISH`, `GET`, `LIST`, `CHANGE`, `DELETE` | `PUBLISH`, `GET`, `CHANGE`, `DELETE` | `PUBLISH`, `GET`, `LIST` |
 
 ### Database layer
 Stores the [platform table](database.md). `PlatformRepository` is the only class that sees the encrypted text.
@@ -492,6 +498,44 @@ Payloads: [knowledgebase](../knowledgebase/curl/). Renewing tokens is part of pu
 **Status: design, for review.** Contract: [api](api.md#platform-operations). Tables: [database](database.md#uploads). Flow and pools: [architecture](architecture.md#uploads).
 
 Naming: an interface has the plain name and its implementation is `...Impl`, or is named after the platform (`InstagramUploader` implements `PlatformUploader`). Controllers convert and call a service; no logic.
+
+### Packages
+One rule: a class lives in the package of its **feature**, and, if it belongs to one platform, of that **platform**. Nothing platform-specific is in a generic package and nothing generic is in a platform package. Interfaces are in `api`, implementations in `impl`, controllers in `rest`.
+
+| Module | Package | Holds |
+|---|---|---|
+| `api` | `com.socialpublisher.cloud.api` | Existing: `PlatformType`, `PostType`, `Operation`, `TokenSet`, `PlatformCallException`, the exceptions |
+| `api` | `...api.upload` | Generic: `Upload`, `UploadStatus`, `UploadError`, `ErrorSource`, `UploadView`, `UploadResult`, `UploadFilter`, `UploadService`, `PlatformUploader`, `StepResult`, `RequestValidator`, `PlatformUploadData` |
+| `api` | `...api.instagram` | `InstagramPostService`, `InstagramPublisher`, `ContainerStatus`, `InstagramUploadData` |
+| `api` | `...api.youtube` | `YouTubePostService`, `YouTubePublisher`, `ResumeState`, `YouTubeStep`, `YouTubeUploadData` |
+| `api` | `...api.linkedin` | `LinkedInPostService`, `LinkedInPublisher`, `FileTarget`, `VideoTarget`, `UploadFile`, `Part`, `LinkedInStep`, `LinkedInUploadData` |
+| `impl` | `...impl.upload` | Generic: `UploadServiceImpl`, `UploadWorker`, `RetryPolicy`, `UploadRepository`, `UploadRepositoryImpl`, `UploadJpaRepository`, `UploadEntity`, `UploadKey`, `UploadChange`, `PlatformUploadRepository` |
+| `impl` | `...impl.instagram` | `InstagramUploader`, `InstagramRequestValidator`, `InstagramPostServiceImpl`, `InstagramUploadRepository`, `InstagramUploadJpaRepository`, `InstagramUploadEntity` |
+| `impl` | `...impl.youtube` | The same set for YouTube |
+| `impl` | `...impl.linkedin` | The same set for LinkedIn |
+| `impl` | `...impl.file` | `FileSource` (reads the caller's file link; used by YouTube and LinkedIn) |
+| `impl` | `...impl.client` | Existing: `AbstractPlatformClient`, `PlatformClientFactory`, `InstagramClient`, `YouTubeClient`, `LinkedInClient`. They now also implement the `...Publisher` interfaces |
+| `impl` | `...impl.config` | Existing `AppProperties`, `TokenCipher`; new `UploadProperties` (`app.uploads.*`) |
+| `rest` | `...rest.upload` | `UploadController` |
+| `rest` | `...rest.instagram`, `.youtube`, `.linkedin` | `InstagramController`, `YouTubeController`, `LinkedInController` |
+| `api-test` | `...apitest` | The Karate runner; features in `features/upload`, `features/instagram`, `features/youtube`, `features/linkedin`; the mock in `mock/` |
+
+Tests mirror the package of the class they test. A class in `impl.youtube` never imports from `impl.linkedin`, and the generic `impl.upload` never imports a platform package: it reaches a platform only through `PlatformUploader`.
+
+### Environments and configuration
+The same image runs in two environments, chosen by the Spring profile (`SPRING_PROFILES_ACTIVE`, default `prod`). Nothing else changes between them: no code, no switch in a class.
+
+| | `prod` (default) | `qa` |
+|---|---|---|
+| Configuration | `application.yml` | `application.yml`, then `application-qa.yml` on top |
+| Database | `DB_URL`; default H2 file in `/data` | `DB_URL` of its own throwaway PostgreSQL or MySQL container; without one, in-memory H2 (`jdbc:h2:mem:qa`), so QA can never open a production database file |
+| Platform URLs | The real ones | The Karate mock (`APP_<PLATFORM>_*_URL`) |
+| Files | The caller's real links | Links on LocalStack S3, or on the mock |
+| `app.uploads.*` timers | Defaults | A few seconds: `poll-seconds` 1, `check-seconds` 1, `lease-seconds` 6 |
+| Keys | The owner's | Throwaway test keys, never the owner's |
+| Log level | `INFO` | `DEBUG` for `com.socialpublisher` |
+
+The application never talks to S3: a file is only a URL to it. LocalStack is part of the test setup, not of the code. How a release moves from QA to production: [test](test.md#from-qa-to-production).
 
 ### Controllers and services
 `InstagramController`, `YouTubeController` and `LinkedInController` implement the generated `InstagramApi`, `YouTubeApi` and `LinkedInApi`; `UploadController` implements `UploadApi`.
@@ -912,6 +956,116 @@ The two "see below" cases look the same from outside as the first one: the row s
 - **LinkedIn** cannot be asked: reading posts needs a permission LinkedIn gives only to approved apps, and the post call has no key that would make a repeat safe. So the rule is: **when unsure, never post again.** The upload is `FAILED` with `SERVICE` and `The upload was interrupted while posting, so we cannot tell whether LinkedIn published it. It was not sent again. If it is not on the profile, send the request again.` Sending it again is the caller's decision, as with any duplicate. The service never creates one on its own.
 
 **Errors.** `UploadError.of` turns what a step caught into the stored error: a platform refusal (`PlatformCallException`) is `PLATFORM`, a timeout or connection failure is `NETWORK`, anything else is `SERVICE` with a fixed short `detail`. The cause, with its stack trace, is logged and never stored. Cut and size rules: [database](database.md#error-rules); `toJson` always returns valid JSON of at most 2,000 characters.
+
+### Flows
+**Accept** (what the caller waits for; no platform is called):
+```mermaid
+sequenceDiagram
+  participant C as Caller
+  participant K as Controller
+  participant S as UploadServiceImpl
+  participant V as RequestValidator
+  participant R as UploadRepository
+  C->>K: POST /accounts/{id}/youtube/videos
+  K->>S: accept(accountId, YOUTUBE, VIDEO, body)
+  S->>S: account exists, is YOUTUBE, CONNECTED; platform enabled
+  S->>V: validate(VIDEO, body)
+  S->>R: save(Upload ACCEPTED, next_run_at = now)
+  S-->>K: Upload
+  K-->>C: 202 upload_id
+```
+
+**One step** (any platform; the worker does not know which):
+```mermaid
+sequenceDiagram
+  participant W as UploadWorker
+  participant R as UploadRepository
+  participant A as AccountRepository
+  participant U as PlatformUploader
+  participant D as platform repository
+  participant P as Platform
+  W->>R: claimDue(limit, now, lease)
+  R-->>W: keys (one conditional UPDATE each)
+  W->>R: find(key)
+  W->>A: token of the account (decrypted)
+  W->>U: step(upload, tokens)
+  U->>D: find(accountId, uploadId)
+  U->>P: one call, or one piece
+  P-->>U: answer
+  U->>D: save what the answer gave (container, address, ETag, post ID)
+  U-->>W: StepResult(status, nextIn)
+  W->>R: update(key, status, next_run_at, attempts), clears the hold
+  Note over W,R: while the step runs, the hold is extended every lease/4
+```
+An exception from `step` is turned into the retry or the failure by `RetryPolicy` and `UploadError.of`; the row is updated in the same way.
+
+**YouTube, one piece of the file:**
+```mermaid
+sequenceDiagram
+  participant U as YouTubeUploader
+  participant F as FileSource
+  participant Y as YouTube
+  U->>Y: PUT upload_uri, Content-Range bytes */size
+  Y-->>U: 308, Range: bytes=0-N  (or 201 with the video, if already complete)
+  U->>F: open(video_url, N+1, min(N+chunk, size-1))
+  F-->>U: stream of those bytes from the caller's host
+  U->>Y: PUT upload_uri, Content-Range bytes N+1-M/size, body = the stream
+  Y-->>U: 308 (more to send) or 201 {id}
+  U->>U: 201: save video_id and permalink, next step or PUBLISHED
+```
+
+**LinkedIn, a video:**
+```mermaid
+sequenceDiagram
+  participant U as LinkedInUploader
+  participant F as FileSource
+  participant L as LinkedIn
+  U->>L: initializeUpload(owner, size, cover?, captions?)
+  L-->>U: video URN, one URL per part (first and last byte)
+  Note over U: files saved in linkedin_upload
+  loop each part not yet done, up to chunk-mb per step
+    U->>F: open(video_url, first, last)
+    U->>L: PUT part URL, body = the stream
+    L-->>U: 200, ETag (saved with the part)
+  end
+  U->>L: finalizeUpload(video URN, token, ETags in order)
+  loop until AVAILABLE
+    U->>L: GET video status
+  end
+  U->>L: POST /rest/posts (the one call that is never repeated)
+  L-->>U: 201, x-restli-id = post URN
+```
+
+### What each call sends
+We send the caller's fields **unchanged** and add only this:
+
+| Platform and call | We add or remove | From where |
+|---|---|---|
+| Instagram, every container | `media_type` (`REELS`, `STORIES`; none for an image); `access_token` as the bearer header | The path; the account's token |
+| Instagram, carousel item | `is_carousel_item=true` | |
+| Instagram, carousel parent | `media_type=CAROUSEL`, `children` = the item container IDs | `instagram_upload.item_container_ids` |
+| YouTube, start | Remove `video_url`, `thumbnail_url`. `part` = the top-level keys left (`snippet`, `status`, ...). `X-Upload-Content-Length` and `-Type` | The file's size and type; query `notifySubscribers` goes on as it is |
+| YouTube, change | `id` from the path; `part` = the keys in the body | |
+| LinkedIn, publish | `author` = `urn:li:person:<external_id>`, `lifecycleState` = `PUBLISHED`; `content` built from the file URNs (`media`, `multiImage`, `article.thumbnail`); remove `*_url` fields. Headers `Linkedin-Version` and `X-Restli-Protocol-Version` | The account; the platform's `app_config` |
+| LinkedIn, change | `$set` of the fields sent | |
+
+### Validation
+Done by each platform's `RequestValidator` before the row is saved. Only what we need to run the upload; everything else is the platform's to refuse. Every failure is `400` with the field named.
+
+| Platform | Checked |
+|---|---|
+| Instagram | `reels`: `video_url`. `images`: `image_url`. `stories`: exactly one of `image_url`, `video_url`. `carousels`: `items` 2 to 20, each exactly one of the two. Every link is HTTPS |
+| YouTube | `video_url` present and HTTPS; `thumbnail_url`, if present, HTTPS |
+| LinkedIn | `texts`: `commentary`. `images`: `images` 1 to 20, each with `image_url`. `videos`: `video_url`. `documents`: `document_url` and `title`. `articles`: `article.source`. `polls`: `poll`. `reshares`: `reshareContext.parent`. Every link HTTPS |
+
+### Retry
+`RetryPolicy` holds the delays (10 s, 30 s, 90 s, 4.5 min, 13.5 min). A step that throws a retryable error (timeout, connection failure, platform `5xx`, not LinkedIn's publish call) leaves the status as it was, sets `attempts + 1` and `next_run_at` = now + the delay. A step that succeeds sets `attempts` to `0`. The sixth failure, or any non-retryable error, is `FAILED`.
+
+### Logging and secrets
+- One line per step at `INFO`: upload ID, platform, status, step, attempt, milliseconds. Never a token, an upload address, a part URL, or the query string of a file link (a signed link is a secret).
+- `request` holds the caller's file links. It is never returned by the status call, never logged, and is deleted with the upload.
+- `upload_uri` (YouTube) and `files[].upload_url` (LinkedIn) are treated the same way: stored, used, never shown.
+- A stack trace goes to the log only, never to the row or a response.
 
 ### Configuration
 | Key | Default | Does |
