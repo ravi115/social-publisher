@@ -512,6 +512,7 @@ classDiagram
     -UploadService uploads
     -YouTubePostService posts
     +postVideo(UUID id, Boolean notifySubscribers, JsonNode body) ResponseEntity
+    +listVideos(UUID id, Integer maxResults, String pageToken) ResponseEntity
     +getVideo(UUID id, String videoId) ResponseEntity
     +changeVideo(UUID id, String videoId, JsonNode body) ResponseEntity
     +deleteVideo(UUID id, String videoId) ResponseEntity
@@ -563,6 +564,7 @@ classDiagram
   }
   class YouTubePostService {
     <<interface>>
+    +list(UUID accountId, Integer maxResults, String pageToken) JsonNode
     +get(UUID accountId, String videoId) JsonNode
     +change(UUID accountId, String videoId, JsonNode body) JsonNode
     +delete(UUID accountId, String videoId) void
@@ -589,7 +591,7 @@ classDiagram
 
 `accept` checks that the account exists, belongs to the platform in the path, is `CONNECTED`, and that the platform is enabled; then that platform's `RequestValidator` checks the fields that name files and the required field of the type. It saves the row as `ACCEPTED` with `next_run_at` = now and returns. It sends nothing to the platform. `get` reads `upload` and asks the platform's `PlatformUploader.result` for `post_id` and `permalink`.
 
-The `...PostService` classes are single calls to the platform with the account's token (`InstagramPublisher.media`, `InstagramPublisher.recentMedia`, `YouTubePublisher.video`, `update`, `delete`, `LinkedInPublisher.post`, `changePost`, `deletePost`). They create no upload row. `YouTubePostService.change` sets `id` from the path and `part` from the parts present in the body.
+The `...PostService` classes are single calls to the platform with the account's token (`InstagramPublisher.media`, `InstagramPublisher.recentMedia`, `YouTubePublisher.uploads`, `video`, `update`, `delete`, `LinkedInPublisher.post`, `changePost`, `deletePost`). They create no upload row. `YouTubePostService.change` sets `id` from the path and `part` from the parts present in the body.
 
 ### The data
 ```mermaid
@@ -797,6 +799,7 @@ classDiagram
     +received(String uploadUri, long size, TokenSet tokens) ResumeState
     +send(String uploadUri, InputStream bytes, long first, long last, long size, TokenSet tokens) ResumeState
     +setCover(String videoId, InputStream image, String type, TokenSet tokens) void
+    +uploads(Integer maxResults, String pageToken, TokenSet tokens) JsonNode
     +video(String videoId, TokenSet tokens) JsonNode
     +update(String videoId, JsonNode body, TokenSet tokens) JsonNode
     +delete(String videoId, TokenSet tokens) void

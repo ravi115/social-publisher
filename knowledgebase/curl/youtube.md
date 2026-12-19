@@ -190,6 +190,19 @@ Content-Type: application/json
 ```
 **Response** `200`: the video, as in G1. Every part you send must also be in `part`. A part you send replaces the old one: left out `description` and `tags` are emptied, and `embeddable`, `publicStatsViewable` and `license` return to their defaults. So read the video first (G1) and send back what should stay. `publishAt` needs `privacyStatus` `private` in the same request. The title cannot be changed during a title test.
 
+## List the channel's videos
+Two calls, 1 quota unit each. First the id of the channel's "uploads" list (it does not change; we can keep it):
+```http
+GET https://www.googleapis.com/youtube/v3/channels?part=contentDetails&mine=true
+Authorization: Bearer <access_token>
+```
+**Response** `200`: `items[0].contentDetails.relatedPlaylists.uploads` is the uploads list id. Then its items, newest first:
+```http
+GET https://www.googleapis.com/youtube/v3/playlistItems?part=snippet,status&playlistId=<uploads list id>&maxResults=25&pageToken=<token>
+Authorization: Bearer <access_token>
+```
+**Response** `200`: `items` (each with `snippet.title`, `snippet.description`, `snippet.resourceId.videoId`, `snippet.publishedAt`, `status.privacyStatus`), `nextPageToken`, `pageInfo`. `maxResults` is 1 to 50. (`search.list` also lists videos but costs 100 units.) Not run by us: that the owner sees their private videos in this list is to be confirmed.
+
 ## G1. Get a video
 ```http
 GET https://www.googleapis.com/youtube/v3/videos?part=snippet,status,processingDetails&id=<video_id>
@@ -261,7 +274,8 @@ B) UPLOAD WITH COVER
 C) CHANGE A VIDEO
   G1 read -> PUT videos (send back what should stay)
 
-D) GET A VIDEO
+D) LIST AND GET VIDEOS
+  GET channels?part=contentDetails -> GET playlistItems (page by page)
   GET videos?id=
 
 E) DELETE A VIDEO

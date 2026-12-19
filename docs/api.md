@@ -268,9 +268,9 @@ A separate container ([Docker](docker.md)) serves the UI at `/` and passes `/soc
 
 | Platform | Upload | Get | Change | Delete |
 |---|---|---|---|---|
-| Instagram | reel, image, story, carousel | yes | no (not allowed by Instagram) | no (not allowed with this login) |
-| YouTube | video or Short | yes | yes | yes |
-| LinkedIn | text, images, video, document, article, poll, reshare | yes (not confirmed, see below) | text only | yes |
+| Instagram | reel, image, story, carousel | list, get | no (not allowed by Instagram) | no (not allowed with this login) |
+| YouTube | video or Short | list, get | yes | yes |
+| LinkedIn | text, images, video, document, article, poll, reshare | get (not confirmed, see below); no list | text only | yes |
 
 ## Uploads
 An upload is a post that needs files or several calls. Every upload, on every platform, works the same way:
@@ -460,6 +460,7 @@ A video and a Short are the same call: a video that is square or vertical and up
 | Method | Path | Does |
 |---|---|---|
 | POST | `/api/accounts/{id}/youtube/videos` | Upload a video (an upload, see [Uploads](#uploads)) |
+| GET | `/api/accounts/{id}/youtube/videos` | List the channel's videos |
 | GET | `/api/accounts/{id}/youtube/videos/{video_id}` | Get a video |
 | PUT | `/api/accounts/{id}/youtube/videos/{video_id}` | Change a video |
 | DELETE | `/api/accounts/{id}/youtube/videos/{video_id}` | Delete a video (permanent) |
@@ -481,6 +482,12 @@ Content-Type: application/json
 `video_url` and `thumbnail_url` are ours; everything else is YouTube's `videos.insert` body, unchanged (`snippet`, `status`, `recordingDetails`, `localizations`, ...). Required: `video_url`. Optional: `thumbnail_url` (the cover, set after YouTube has processed the video) and the query parameter `notifySubscribers`. Left-out `status.privacyStatus` means **public**, as at YouTube, so send it.
 
 The server asks YouTube for an upload address, sends the file in pieces (resuming from the byte YouTube has after any break), and when a cover was given waits for YouTube to process the video and sets it. `PUBLISHED` means the file has arrived and the video exists; YouTube may still be processing it. `post_id` is the video ID.
+
+### List videos
+```http
+GET /api/accounts/{id}/youtube/videos?maxResults=25&pageToken=<token>
+```
+**Response** `200`: `items` (each with `snippet.title`, `snippet.description`, `snippet.resourceId.videoId`, `snippet.publishedAt`, `status.privacyStatus`), `nextPageToken` and `pageInfo`, as YouTube returns them. Newest first. `pageToken` is the `nextPageToken` of the page before. The `videoId` is the `video_id` of the other calls.
 
 ### Get a video
 `GET` returns `200` with the video as YouTube returns it (`snippet`, `status`, `processingDetails`); `404` if YouTube has no such video.
@@ -567,6 +574,7 @@ Required: `poll`. A poll cannot be edited later.
 Required: `reshareContext.parent`.
 
 ### Get, change, delete
+- **List** is not offered: LinkedIn lists a member's posts only with `r_member_social`, which it gives to approved apps. If the app is approved later, a list call is added in the same shape as Instagram's.
 - **Get** returns `200` with the post as LinkedIn returns it. **Not confirmed for us:** reading posts needs `r_member_social`, which LinkedIn gives only to approved apps. If LinkedIn refuses, its refusal is returned.
 - **Change** `PUT` takes `{ "commentary": "New text" }` and may also take `contentCallToActionLabel` and `contentLandingPage`; nothing else can be changed, and a poll cannot. **Response** `204`.
 - **Delete** returns `204`, also when the post is already gone.
