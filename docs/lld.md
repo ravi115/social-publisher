@@ -832,7 +832,7 @@ classDiagram
 ```
 
 - `sweep()` is `@Scheduled` (every `app.uploads.poll-seconds`, default 5). It claims due rows and starts `run` for each on a virtual thread, if a slot is free (`app.uploads.max-concurrent`, default 50).
-- `run` reads the `Upload` and the account's token, calls the platform's `step(upload, tokens)` once, and saves the `StepResult` on `upload`. It holds no database connection while `step` calls the platform. The worker knows nothing about any platform.
+- `run` reads the `Upload` and the account's token, calls the platform's `step(upload, tokens)` once, and saves the `StepResult` on `upload`. It holds no database connection while `step` calls the platform. While a step runs, the worker pushes `claimed_until` forward every `lease-seconds / 4`, so a long step (a 100 MB document is one request) keeps its hold, and the hold lapses only if the replica dies. The worker knows nothing about any platform.
 - A `step` saves its own platform row **before** it returns, the moment a platform call gives it something worth keeping (a container, an upload address, a part's ETag, the post ID). The `upload` row is saved after. A crash between the two leaves the platform row ahead, and the next step reads it first, so nothing is repeated that was already done.
 - `InstagramClient`, `YouTubeClient` and `LinkedInClient` implement the `...Publisher` interfaces on the shared `RestClient` ([platform clients](#platform-clients)). They send the caller's fields unchanged, add only what the platform needs (`media_type`, `author`, `lifecycleState`), and turn a platform error into `PlatformCallException`.
 - `FileSource` is the only way a file enters the service, and it never holds more than one piece. It works with any host, because a pre-signed link (S3, R2) is signed for `GET` only, so `HEAD` would be refused. **Size and type:** a `GET` with `Range: bytes=0-0`; the total is in `Content-Range`. A host that ignores `Range` answers `200`, and `Content-Length` is the size; the connection is closed. **A piece:** a `GET` with `Range`. If the host answers `200` instead of `206`, the piece is read from the start and the bytes before it are skipped. A link that gives no size is refused with `400`: YouTube and LinkedIn both need the size before the first byte.
@@ -869,7 +869,7 @@ Every step reads the platform's row first and does what is next. A timeout or `5
 4. If none is found, the upload is `FAILED` with `Posted, but its ID could not be read`. Nothing is posted again.
 
 #### YouTube
-The file moves in pieces of at most `app.uploads.chunk-mb` (a multiple of 256 KB, as YouTube requires), one piece per step. A video can be gigabytes; one piece per step means a crash loses at most one piece, and a step never outlives its lease, so no second replica takes the upload while the first is still sending.
+The file moves in pieces of at most `app.uploads.chunk-mb` (a multiple of 256 KB, as YouTube requires), one piece per step. A video can be gigabytes; one piece per step means a crash loses at most one piece.
 
 | Status, `step` | Step | If the server died during it |
 |---|---|---|
@@ -912,11 +912,11 @@ The two "see below" cases look the same from outside as the first one: the row s
 | `app.uploads.poll-seconds` | 5 | How often a replica looks for due uploads |
 | `app.uploads.check-seconds` | 10 | Wait between checks of something the platform is processing |
 | `app.uploads.max-concurrent` | 50 | Steps running at once on one replica |
-| `app.uploads.lease-seconds` | 120 | How long a claimed row stays held if the replica dies. A step must end inside it |
-| `app.uploads.chunk-mb` | 32 | Most file bytes one step sends (YouTube and LinkedIn). At 120 s, it needs about 0.3 MB/s |
+| `app.uploads.lease-seconds` | 120 | How long a claimed row stays held if the replica dies. A running step extends it every quarter of this |
+| `app.uploads.chunk-mb` | 32 | Most file bytes one step sends (YouTube and LinkedIn video). A crash loses at most this much |
 | `spring.datasource.hikari.maximum-pool-size` | 10 | The one database pool |
 
-Meta's guide suggests checking a container once a minute; 10 seconds worked in the test on 2026-12-19, and the value is configurable. If a lease ends while a step is still sending, a second replica may repeat that piece; for YouTube and LinkedIn that is the same bytes to the same place, so it does no harm.
+Meta's guide suggests checking a container once a minute; 10 seconds worked in the test on 2026-12-19, and the value is configurable. If a hold is ever lost while a step is sending, a second replica may repeat that piece; for YouTube and LinkedIn that is the same bytes to the same place, so it does no harm.
 
 ### Threads and pools
 - **Java 25, Spring Boot 4.2.0, Tomcat 11** (WAR in `tomcat:11.0-jre25-temurin`). `application.yml` already has `spring.threads.virtual.enabled: true`: Spring's executors and scheduler use virtual threads, also in a WAR. Tomcat's own request threads are not changed by it (that would be `useVirtualThreads` on the Tomcat executor in `server.xml`); uploads do not run on them.
