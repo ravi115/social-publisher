@@ -104,11 +104,11 @@ Unique: (`platform_id`, `external_id`). Signing in again updates the same row.
 
 | Platform | Call | Field |
 |---|---|---|
-| Instagram | `GET /me/accounts?fields=instagram_business_account{...}` | `data[].instagram_business_account.id` |
+| Instagram | `GET /me/assigned_instagram_accounts?fields=id,username,name,profile_picture_url` | `data[].id` |
 | YouTube | `GET /youtube/v3/channels?part=snippet&mine=true` | `items[0].id` |
 | LinkedIn | `GET /v2/userinfo` | `sub` |
 
-One Instagram sign-in can cover several accounts: one row each. A Page with no Instagram account is skipped.
+One Instagram sign-in can cover several accounts: one row each. 
 
 ## oauth_state
 Remembers which sign-ins this app started.

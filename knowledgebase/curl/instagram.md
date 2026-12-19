@@ -1,74 +1,34 @@
 # Instagram API calls (your own professional account)
 
-Image, reel, carousel and story posts; get a post. From the official docs, checked 2026-12-15. The sign-in calls (S1 to S3) have not yet been run with the user-token login.
+Image, reel, carousel and story posts; get a post. From the official docs, checked 2026-12-15. The sign-in calls were run against the live app.
 
-This uses **Facebook Login for Business** with a **user access token** (Meta App ID and secret, host `graph.facebook.com`). The Instagram account must be a Business or Creator account linked to a Facebook Page.
+This uses **Facebook Login for Business, Unified login** (Meta App ID and secret, host `graph.facebook.com`). The person signs in with Facebook or Instagram and picks a business portfolio and Instagram account in Meta's own dialog. No Facebook Page is needed.
 
 ## Setup
 - Developer portal: https://developers.facebook.com/apps/
-- Create an app and add your Instagram account's owner as a tester (role on the app).
-- Create a **login configuration** with access token type **User access token** and only `instagram_basic`, `instagram_content_publish`, `pages_show_list`, `pages_read_engagement`. Keep its ID (`config_id`).
-- Register the callback URL `https://<your domain>/social-publisher/callback/instagram`.
+- Add the Instagram account's owner as a tester (role on the app) until Meta approves the app.
+- Use the **Instagram API (Unified Login)** configuration (Facebook Login for Business > Configurations) with `instagram_basic` and `instagram_content_publish`. Keep its ID (`config_id`).
+- Add `https://<your domain>/social-publisher/callback/instagram` to **Valid OAuth Redirect URIs** (Facebook Login for Business > Settings).
 - Keep the **Meta App ID** and **App Secret** (App settings > Basic).
-- Docs: [authentication](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login/authentication), [publishing](https://developers.facebook.com/documentation/instagram-platform/content-publishing)
 
----
-
-## Sign in
-
-### S1. Ask the user to approve
-```http
-GET https://www.facebook.com/dialog/oauth
-    ?client_id=<app_id>
-    &config_id=<config_id>
-    &redirect_uri=<callback URL>
-    &response_type=code
-    &state=<random>
-```
-**Response:** browser returns to `<callback URL>?code=<code>&state=<state>`
-
-### S2. Get the token
-```http
-GET https://graph.facebook.com/v27.0/oauth/access_token
-    ?client_id=<app_id>&client_secret=<app_secret>&redirect_uri=<callback URL>&code=<code>
-```
-**Response** `200`
-```json
-{ "access_token": "<token>" }
-```
-This is a short-lived token (about an hour).
-
-### S2a. Long-lived token
-```http
-POST https://graph.facebook.com/v27.0/oauth/access_token
-     grant_type=fb_exchange_token&client_id=<app_id>&client_secret=<app_secret>&fb_exchange_token=<short token>
-```
-**Response** `200`
-```json
-{ "access_token": "<token>", "token_type": "bearer", "expires_in": 5184000 }
-```
-About 60 days. We keep this one.
-
-### S2b. What was granted
+### S2. What was granted
 ```http
 GET https://graph.facebook.com/v27.0/debug_token?input_token=<access_token>&access_token=<app_id>|<app_secret>
 ```
 **Response** `200`
 ```json
-{ "data": { "is_valid": true, "scopes": ["instagram_basic", "instagram_content_publish", "pages_show_list", "pages_read_engagement"], "issued_at": 1797406772, "expires_at": 0 } }
+{ "data": { "is_valid": true, "scopes": ["instagram_basic", "instagram_content_publish"] } }
 ```
 
 ### S3. Which Instagram accounts
 ```http
-GET https://graph.facebook.com/v27.0/me/accounts?fields=instagram_business_account{id,username,name,profile_picture_url}&limit=100
+GET https://graph.facebook.com/v27.0/me/assigned_instagram_accounts?fields=id,username,name,profile_picture_url
 Authorization: Bearer <access_token>
 ```
-**Response** `200` (one entry per Page; a Page without Instagram has no `instagram_business_account`)
+**Response** `200`
 ```json
-{ "data": [ { "id": "<page_id>", "instagram_business_account": { "id": "<ig_user_id>", "username": "<name>" } } ],
-  "paging": { "cursors": { "after": "<cursor>" }, "next": "<url>" } }
+{ "data": [ { "id": "<ig_user_id>", "username": "<name>" } ] }
 ```
-While `paging.next` is present, repeat with `&after=<cursor>`.
 
 ---
 

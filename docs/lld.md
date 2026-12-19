@@ -481,7 +481,7 @@ sequenceDiagram
 ### Calls per platform
 | Platform | Token | Account and permissions | Permissions required |
 |---|---|---|---|
-| Instagram | `oauth/access_token`, then `oauth/access_token` again (`fb_exchange_token`) for the 60-day token | `debug_token`, `me/accounts` (every result page) | `instagram_basic`, `instagram_content_publish`, `pages_show_list`, `pages_read_engagement` |
+| Instagram | `oauth/access_token` | `debug_token`, `me/assigned_instagram_accounts` | `instagram_basic`, `instagram_content_publish` |
 | YouTube | `token` | `channels?mine=true`; `scope` in the token response | `youtube.force-ssl` |
 | LinkedIn | `accessToken` | `v2/userinfo`; `scope` in the token response | `openid`, `profile`, `w_member_social` |
 

@@ -1,80 +1,52 @@
-# Instagram sign-in: proposed change
+# Instagram sign-in
 
-Status: **approved and built**.
+Status: **built and verified** (pipzo.ai connected on 2026-12-19).
 
-## Goal
-A person clicks **Connect**, signs in with Facebook, picks their Page and Instagram account, and is done. No business portfolio or ad account questions.
+## Design
+Facebook Login for Business, **Unified login**. A person clicks **Connect** and Meta's own dialog lets them pick a business portfolio and an Instagram account. No Facebook Page is needed, and nothing is set up per person.
 
-## Why it changes
-The login configuration in use today asks Meta for a **system-user** token. Meta therefore asks the person for business assets, and the sign-in was cancelled there.
+Meta's older "Instagram Login" is not offered to new apps, and a Page-based login needs an Instagram account linked to a Page.
 
-The new design asks for an ordinary **user** token.
-
-| | Today | Proposed |
-|---|---|---|
-| Token type | System user | User |
-| Person picks | Business portfolio and assets | Facebook Page and Instagram account |
-| Accounts are read from | `/me/assigned_instagram_accounts` | `/me/accounts` (the person's Pages) |
-| Token life | Does not expire | About 60 days |
-| Facebook Page needed | No | **Yes** |
-
-## What the person needs
-- An Instagram **Business** or **Creator** account.
-- A Facebook Page linked to it.
-- A role on the Meta app, until Meta approves it (App Review and Business Verification).
+| | |
+|---|---|
+| Sign-in page | `GET /dialog/oauth` with `client_id`, `config_id`, `redirect_uri`, `state` |
+| Code to token | `POST /{version}/oauth/access_token` |
+| Permissions | `GET /{version}/debug_token`: `instagram_basic` and `instagram_content_publish` required |
+| Accounts | `GET /{version}/me/assigned_instagram_accounts`: one row per account |
 
 ## Flow
 ```mermaid
 sequenceDiagram
   actor U as Person
   participant A as social-publisher
-  participant F as Facebook
+  participant F as Meta dialog
   participant G as Graph API
   U->>A: Connect Instagram
-  A->>U: Redirect to the Facebook sign-in (config_id, state)
-  U->>F: Sign in, choose Page and Instagram account
+  A->>U: Redirect to the Meta dialog (config_id, state)
+  U->>F: Sign in with Facebook or Instagram, pick portfolio and account
   F->>A: /callback/instagram with code
-  A->>G: Exchange code for a user token
-  A->>G: Exchange it for a long-lived token
-  A->>G: Read granted permissions (debug_token)
-  A->>G: List Pages and their Instagram accounts
-  A->>A: Save one row per Instagram account
+  A->>G: Exchange code for a token
+  A->>G: Read granted permissions
+  A->>G: List the assigned Instagram accounts
+  A->>A: Save one row per account
   A->>U: Back to the page: connected
 ```
 
-## Meta console (settings only, done)
-1. In Facebook Login for Business, create a configuration with **User access token**.
-2. Give it only: `instagram_basic`, `instagram_content_publish`, `pages_show_list`, `pages_read_engagement`.
-3. Add `https://localhost/social-publisher/callback/instagram` to **Valid OAuth Redirect URIs** (Facebook Login for Business > Settings). Only the `foremo.duckdns.org` address is listed today.
-4. Put the new configuration's ID in `config_id` (Admin screen).
+## Meta console (settings, done)
+1. Facebook Login for Business: use the **Instagram API (Unified Login)** configuration; permissions `instagram_basic`, `instagram_content_publish`.
+2. Add the callback URL to **Valid OAuth Redirect URIs**.
+3. In the Admin screen: `client_id` (Meta App ID), `client_secret`, `config_id`, `api_version`.
 
-## Code changes
-Only the Instagram client. The API, database tables, `app_config` keys and UI stay the same.
+## What the person needs
+- An Instagram **professional** account in a business portfolio. Signing in with the Instagram identity that owns the account selects it directly.
+- A role on the Meta app, until Meta approves it for everyone (App Review and Business Verification).
 
-| Step | Call | Change |
-|---|---|---|
-| Sign-in page | `GET /dialog/oauth` | None |
-| Code to token | `POST /{version}/oauth/access_token` | None |
-| Long-lived token | `POST /{version}/oauth/access_token` with `grant_type=fb_exchange_token`, `client_id`, `client_secret`, `fb_exchange_token` | New |
-| Permissions | `GET /{version}/debug_token` | Require all four |
-| Accounts | `GET /{version}/me/accounts?fields=instagram_business_account{id,username,name,profile_picture_url}` | Replaces the current call; read every result page; skip Pages with no Instagram account |
-
-| Result | Behaviour (as today) |
+## Result handling
+| Result | Behaviour |
 |---|---|
 | Person cancels | `?error=cancelled` |
 | A permission is refused | `?error=permissions` |
-| No Page has an Instagram account | `?error=platform` |
-
-## Documents to update on approval
-[database](database.md) (Instagram config and account source), [LLD](lld.md) (permissions and calls), [test](test.md) (mock and cases).
-
-## Tests
-- Unit: long-lived exchange; account list with several result pages and a Page without Instagram.
-- API (mock): connect two accounts; missing permission; no Instagram account.
-
-## Open points, checked only by trying
-- ~~Whether the existing Meta app offers the **User access token** configuration.~~ Checked: it does (Create configuration > Access token).
-- Whether a Page managed through a business portfolio also needs `ads_read` or `business_management`.
+| No account assigned | `?error=platform` |
 
 ## Not in this change
-Renewing the token before it expires, and publishing.
+Renewing tokens, publishing, Meta App Review.
