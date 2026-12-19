@@ -223,7 +223,7 @@ Counts posts published through the API in the last 24 hours. A carousel counts a
 
 ## List the account's posts
 ```http
-GET https://graph.facebook.com/v27.0/<ig_user_id>/media?fields=id,caption,media_type,media_product_type,permalink,timestamp,thumbnail_url&limit=25
+GET https://graph.facebook.com/v27.0/<ig_user_id>/media?fields=id,caption,media_type,media_product_type,permalink,timestamp,thumbnail_url,media_url&limit=25
 Authorization: Bearer <access_token>
 ```
 **Response** `200`: `data` (the posts, newest first) and `paging.cursors.after`; pass it as `&after=<cursor>` for the next page. Use it to find a post's `media_id` from its caption.

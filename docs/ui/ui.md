@@ -77,16 +77,29 @@ The selector in the header sets **System**, **Light** or **Dark**. It is saved i
 
 **Look.** The screens follow the template the owner shared as a picture: Creative Tim's *Material Dashboard* (Bootstrap 4). That means a left sidebar with the active item in a purple pill, a light header with search and round icon buttons, stat cards whose coloured icon tile stands out of the card, colour-headed chart cards (green, orange, red) with a small footer line, and purple and orange card headers with tabs. Only the picture has been shared, not the files; the exact package (the Bootstrap 4 theme or its React edition) is decided when the files arrive, and its licence is checked first, because this repository is public (MIT). The colours and layout come from the template. **The icons do not: wherever a platform appears, its real logo is shown**, full colour and unchanged, as the platform's brand rules ask.
 
-**Navigation (sidebar).** Dashboard, Upload, Uploads, Accounts, Admin. The theme selector (System, Light, Dark) stays in the header.
+**Navigation (sidebar).** Home, Upload, Uploads, Accounts, Admin, Developers. The theme selector (System, Light, Dark) stays in the header.
 
-### Dashboard
+### Home (after the API key)
+The first screen is organised **per connection**: one card for each connected account, so you see at once what each one is doing.
+
 | Shows | Backend | Why |
 |---|---|---|
-| Four stat cards: connected accounts, uploads in progress, published, failed | `GET /api/accounts`; `GET /api/accounts/{id}/uploads?status=...&size=1`, using `total` | Where things stand at a glance |
-| One card per platform with its logo, its connected accounts and a **Connect** or **Upload** button | `GET /api/platforms/supported`, `GET /api/accounts` | Start from the platform |
-| Recent uploads: platform logo, type, status badge, time | `GET /api/accounts/{id}/uploads?size=10` for each account | See what is running; refreshes every 5 seconds while something is unfinished |
+| A bar of totals: connected accounts, in progress, published, failed | `GET /api/accounts`; `GET /api/accounts/{id}/uploads?status=...&size=1`, using `total` | Where things stand at a glance |
+| One **card per account**: the platform's real logo, the account's name, a status badge (Connected, Expired) | `GET /api/accounts` | Start from the connection |
+| In the card, **Ongoing**: each unfinished upload with its type, its steps drawn as a line (`ACCEPTED`, `PROCESSING`, `PUBLISHING`) and the time | `GET /api/accounts/{id}/uploads?status=ACCEPTED`, `PROCESSING`, `PUBLISHING` | See what is running; refreshes every 5 seconds while something is unfinished |
+| In the card, **Published**: the latest posts, each with a link that opens the post on the platform, and a thumbnail where there is one | `GET /api/accounts/{id}/uploads?status=PUBLISHED&size=5` (`permalink`) | Go straight to the post |
+| In the card, **Failed**: the latest, with the reason in one line | `GET /api/accounts/{id}/uploads?status=FAILED&size=5` | Know what needs a second try |
+| **Upload** and **Posts** buttons on the card | none | Quick start for that account |
 
-Charts by day come later: the uploads list has no date filter yet, and the UI adds no API of its own.
+**Thumbnails.** The uploads list holds no picture, so a thumbnail is read from the platform's own list and matched by `post_id`. It is read when the card comes into view and kept in the browser for 5 minutes, not on every refresh, to spare the platform's limits:
+
+| Platform | Thumbnail from | Notes |
+|---|---|---|
+| Instagram | `GET /api/accounts/{id}/instagram/posts`: `thumbnail_url` (video), `media_url` (image) | The links expire, so they are always read fresh |
+| YouTube | `GET /api/accounts/{id}/youtube/videos`: `snippet.thumbnails` | 1 quota unit per page |
+| LinkedIn | None: LinkedIn has no list for us | The platform's logo tile is shown |
+
+A post with no thumbnail, or one published without a `post_id`, shows the logo tile and still has its link when there is one. Charts by day come later: the uploads list has no date filter yet, and the UI adds no API of its own.
 
 ### Upload
 | Click | Backend | Why |
@@ -118,3 +131,27 @@ In **Accounts**, each account has a **Posts** tab, by what the platform allows (
 
 ### Accounts and Admin
 The same as sections 2 to 4, in the new look, with each platform's real logo. Disconnect shows `409` as "An upload is still running for this account".
+
+### Admin: onboard a platform
+Opening **Admin** with a platform not yet registered shows **Set up your platforms** first, one checklist per platform. Each step has the real link (the platform's developer portal, from the [knowledgebase](../../knowledgebase/curl/)) and a live tick where the app can know:
+
+| Step | Tick |
+|---|---|
+| 1. Create the developer app in the platform's portal (link) | by hand |
+| 2. Switch on the products and permissions it needs (listed) | by hand |
+| 3. Add our **Callback URL** in the portal (shown, with a copy button) | by hand |
+| 4. Paste the credentials here and **Register** | automatic: registered |
+| 5. **Enable** the platform | automatic: enabled |
+| 6. **Connect** an account to test it | automatic: an account exists |
+
+Once a platform is done its checklist folds into the card described in section 2.
+
+### Developers (the API guide)
+A page for people who will call the API from code, written like a short product guide, not a reference. It does not show every call: **Swagger is the reference**, and the page links into it.
+
+| Part | Holds |
+|---|---|
+| Quick start | Four steps with copy buttons, using this installation's address: send the key, connect an account, make the first upload, read its status |
+| Examples | One call each for a reel, a video, a text post, and the status call, as `curl` with a `<your key>` placeholder (the real key is never printed) |
+| How uploads work | The `202` and `upload_id`, the five statuses, what a failure and a retry mean; links to [api.md](../api.md#uploads) |
+| Swagger | **Open Swagger UI** (`/social-publisher/swagger-ui.html`); one link per tag (Upload, Instagram, YouTube, LinkedIn, ...) that opens Swagger on that group; a link to the spec file `/social-publisher.yaml` |

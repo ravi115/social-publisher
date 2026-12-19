@@ -206,6 +206,9 @@ The mock also serves files at `/files/...` in four modes for the cases LocalStac
 | Disconnect with an unfinished upload | `409`; after it ends, `204` and the uploads are gone |
 | The same request sent twice | Two uploads, two posts |
 | List Instagram posts and YouTube videos, page by page | Each page as the mock returns it; the next cursor or page token is passed on |
+| A platform call whose first attempt gets a dropped connection | Not retried by the client; the worker retries it on its own delays |
+| The mock closes an idle connection, then a call is made | The call succeeds on a new connection |
+| A 100 MB file read slowly (the mock pauses between chunks, under the timeout) | Not cut; SHA-256 matches |
 | Get, change and delete (YouTube, LinkedIn); get (Instagram) | Right call and token; no upload row created |
 
 Real platforms are not used here. Before a release, one real upload per platform is done by hand (see below).

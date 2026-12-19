@@ -272,6 +272,20 @@ A separate container ([Docker](docker.md)) serves the UI at `/` and passes `/soc
 | YouTube | video or Short | list, get | yes | yes |
 | LinkedIn | text, images, video, document, article, poll, reshare | get (not confirmed, see below); no list | text only | yes |
 
+**Swagger.** Every call is listed under its own tag in Swagger UI, so each platform and the uploads are separate groups:
+
+| Tag | Holds |
+|---|---|
+| Platform | Register, change, disable, enable, delete and list platforms |
+| Login | Start a sign-in |
+| Account | List, get and disconnect accounts |
+| Upload | Status and list of uploads, for every platform |
+| Instagram | Reel, image, story and carousel uploads; list and get posts |
+| YouTube | Video upload; list, get, change, delete videos |
+| LinkedIn | The seven post types; get, change, delete posts |
+
+The tags are set in `social-publisher.yaml`; the platform tags use the platform's name so a caller finds all its calls in one place.
+
 ## Uploads
 An upload is a post that needs files or several calls. Every upload, on every platform, works the same way:
 
@@ -445,7 +459,7 @@ Required: `items`, 2 to 20, each with exactly one of `image_url` or `video_url`.
 ```http
 GET /api/accounts/{id}/instagram/posts?limit=25&after=<cursor>
 ```
-**Response** `200`: `data` (each post with `id`, `caption`, `media_type`, `media_product_type`, `permalink`, `timestamp`, `thumbnail_url`) and `paging`, as Instagram returns them; `after` is the cursor from `paging`. Newest first. This is how a caller finds a post's `post_id` from its caption.
+**Response** `200`: `data` (each post with `id`, `caption`, `media_type`, `media_product_type`, `permalink`, `timestamp`, `thumbnail_url` for a video, `media_url` for an image; these links expire, so read them fresh) and `paging`, as Instagram returns them; `after` is the cursor from `paging`. Newest first. This is how a caller finds a post's `post_id` from its caption.
 
 ### Get a post
 ```http

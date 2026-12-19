@@ -347,6 +347,7 @@ classDiagram
     #Map appConfig
     #PlatformUrls urls
     #RestClient http
+    #RestClient transfer
     #get(URI uri, String bearer) JsonNode
     #postForm(URI uri, Map fields) JsonNode
   }
@@ -515,7 +516,7 @@ One rule: a class lives in the package of its **feature**, and, if it belongs to
 | `impl` | `...impl.linkedin` | The same set for LinkedIn |
 | `impl` | `...impl.file` | `FileSource` (reads the caller's file link; used by YouTube and LinkedIn) |
 | `impl` | `...impl.client` | Existing: `AbstractPlatformClient`, `PlatformClientFactory`, `InstagramClient`, `YouTubeClient`, `LinkedInClient`. They now also implement the `...Publisher` interfaces |
-| `impl` | `...impl.config` | Existing `AppProperties`, `TokenCipher`; new `UploadProperties` (`app.uploads.*`) |
+| `impl` | `...impl.config` | Existing `AppProperties`, `TokenCipher`; new `UploadProperties` (`app.uploads.*`), `HttpProperties` (`app.http.*`), `HttpClientConfig` (the pool) |
 | `rest` | `...rest.upload` | `UploadController` |
 | `rest` | `...rest.instagram`, `.youtube`, `.linkedin` | `InstagramController`, `YouTubeController`, `LinkedInController` |
 | `api-test` | `...apitest` | The Karate runner; features in `features/upload`, `features/instagram`, `features/youtube`, `features/linkedin`; the mock in `mock/` |
@@ -884,7 +885,7 @@ classDiagram
 - `sweep()` is `@Scheduled` (every `app.uploads.poll-seconds`, default 5). It claims due rows and starts `run` for each on a virtual thread, if a slot is free (`app.uploads.max-concurrent`, default 50).
 - `run` reads the `Upload` and the account's token, calls the platform's `step(upload, tokens)` once, and saves the `StepResult` on `upload`. It holds no database connection while `step` calls the platform. While a step runs, the worker pushes `claimed_until` forward every `lease-seconds / 4`, so a long step (a 100 MB document is one request) keeps its hold, and the hold lapses only if the replica dies. The worker knows nothing about any platform.
 - A `step` saves its own platform row **before** it returns, the moment a platform call gives it something worth keeping (a container, an upload address, a part's ETag, the post ID). The `upload` row is saved after. A crash between the two leaves the platform row ahead, and the next step reads it first, so nothing is repeated that was already done.
-- `InstagramClient`, `YouTubeClient` and `LinkedInClient` implement the `...Publisher` interfaces on the shared `RestClient` ([platform clients](#platform-clients)). They send the caller's fields unchanged, add only what the platform needs (`media_type`, `author`, `lifecycleState`), and turn a platform error into `PlatformCallException`.
+- `InstagramClient`, `YouTubeClient` and `LinkedInClient` implement the `...Publisher` interfaces on the shared pool (`http` for calls, `transfer` for file bytes) ([platform clients](#platform-clients)). They send the caller's fields unchanged, add only what the platform needs (`media_type`, `author`, `lifecycleState`), and turn a platform error into `PlatformCallException`.
 - `FileSource` is the only way a file enters the service, and it never holds more than one piece. It works with any host, because a pre-signed link (S3, R2) is signed for `GET` only, so `HEAD` would be refused. **Size and type:** a `GET` with `Range: bytes=0-0`; the total is in `Content-Range`. A host that ignores `Range` answers `200`, and `Content-Length` is the size; the connection is closed. **A piece:** a `GET` with `Range`. If the host answers `200` instead of `206`, the piece is read from the start and the bytes before it are skipped. A link that gives no size is refused with `400`: YouTube and LinkedIn both need the size before the first byte.
 
 ### States and steps
@@ -1074,7 +1075,13 @@ Done by each platform's `RequestValidator` before the row is saved. Only what we
 | `app.uploads.check-seconds` | 10 | Wait between checks of something the platform is processing |
 | `app.uploads.max-concurrent` | 50 | Steps running at once on one replica |
 | `app.uploads.lease-seconds` | 120 | How long a claimed row stays held if the replica dies. A running step extends it every quarter of this |
-| `app.uploads.transfer-timeout-seconds` | 600 | Timeout of one file piece (send or read). The API-call timeout stays 30 s |
+| `app.http.max-total` | 200 | Connections in the pool, all hosts, per replica |
+| `app.http.max-per-route` | 100 | Connections to one host |
+| `app.http.time-to-live-seconds` | 600 | A connection is replaced after this, whatever its use (follows DNS changes) |
+| `app.http.validate-after-inactivity-ms` | 2000 | A connection idle this long is tested before it is reused |
+| `app.http.connect-timeout-seconds` | 10 | Opening a connection |
+| `app.http.api-timeout-seconds` | 60 | An API call with no answer for this long is a timeout |
+| `app.uploads.transfer-timeout-seconds` | 1200 | A file piece with no bytes for this long is a timeout |
 | `app.uploads.chunk-mb` | 32 | Most file bytes one step sends (YouTube and LinkedIn video). A crash loses at most this much |
 | `spring.datasource.hikari.maximum-pool-size` | 10 | The one database pool |
 
@@ -1084,7 +1091,12 @@ Meta's guide suggests checking a container once a minute; 10 seconds worked in t
 - **Java 25, Spring Boot 4.2.0, Tomcat 11** (WAR in `tomcat:11.0-jre25-temurin`). `application.yml` already has `spring.threads.virtual.enabled: true`: Spring's executors and scheduler use virtual threads, also in a WAR. Tomcat's own request threads are not changed by it (that would be `useVirtualThreads` on the Tomcat executor in `server.xml`); uploads do not run on them.
 - Java 24 and later no longer pin a virtual thread inside `synchronized` code, so a blocking platform call is cheap.
 - **One `DataSource`** (HikariCP) for every table. Virtual threads can outnumber its connections, so steps keep transactions short and take no connection while a platform call runs.
-- **One `HttpClient`, two `RestClient`s** (in `PlatformClientFactory`). The `HttpClient` is the one connection pool: it reuses connections per host and sets no size of its own. The first `RestClient` (connect 10 s, read 30 s, as today) is for API calls. The second, with `app.uploads.transfer-timeout-seconds`, is for file pieces and file reads: the read timeout of the JDK client covers sending the body, so 30 s would cut a 32 MB piece on a slow link.
+- **One pooled HTTP client, two `RestClient`s** (`HttpClientConfig` in `impl.config` builds the pool; `PlatformClientFactory` builds the `RestClient`s). The JDK `HttpClient` cannot size or limit its pool, so Apache HttpClient 5 is used: one `PoolingHttpClientConnectionManager` shared by every call, with the values in the table below. The first `RestClient` is for API calls, the second for file bytes (reading the caller's link, sending a piece). Both use the same pool, so a connection to one host is reused by every step.
+  - **Sizing.** A step holds one connection; a file piece holds two at once (the read of the caller's host and the send to the platform). At most `app.uploads.max-concurrent` (50) steps run per replica, so 100 connections are the most needed at once. Total 200 and 100 per host leave room for the health check and the sign-in calls. All Instagram calls go to one host, which is why the per-host limit is not small.
+  - **Keep-alive.** A connection is reused as long as the server allows (its `Keep-Alive` header, else 5 minutes) up to `time-to-live-seconds`. After `validate-after-inactivity-ms` of silence it is tested before use, so a connection the server closed is replaced and never fails a request.
+  - **Timeouts** count time with no bytes, so a file of several GB is not cut while it moves: connect 10 s, wait for a free connection 30 s, API call 60 s without an answer, file piece 20 minutes without bytes. Nothing is timed out from our side while data flows.
+  - **No automatic retry** (`disableAutomaticRetries`). A request the client retried by itself could make a second post. Retrying is the worker's decision only.
+  - To be confirmed when coding: the timeout and retry settings behave as described with the Spring Boot 4.2 request factory for Apache HttpClient 5.
 
 **Library check.** `db-scheduler` 17.3.0 has a Spring Boot 4 starter (Java 17+), but its database list does not include H2, our default, and it would add a second table beside `upload`. So the design above keeps the schedule in `upload` itself (`next_run_at`, `claimed_until`), which works on H2, PostgreSQL and MySQL alike. If H2 stops being the default, `db-scheduler` could replace `claimDue` and `sweep`.
 
@@ -1103,6 +1115,7 @@ JUnit, Mockito and AssertJ, in the module of the class under test. API level cas
 | `AccountRepository` | Tokens are encrypted in the table; same account updates one row |
 | `SignInServiceImpl` | Every `SignInResult`; `state` used once and ignored after 10 minutes; nothing saved on failure |
 | `PlatformClientFactory` | Client kept; rebuilt after `updated_at` changes |
+| `HttpClientConfig` | Pool sizes and timeouts as configured; one pool behind both `RestClient`s; automatic retries off; a connection the server closed is replaced before use |
 | Each `PlatformClient` | Authorization URL; request and response of token and account calls; platform error |
 | `Account` | `EXPIRED` only when expired with no refresh token |
 | `ApiErrors` | Each exception to its status; `500` has the fixed message and no internal detail |
