@@ -179,3 +179,13 @@ Last full run: 2026-12-19. Unit and mock tests and the API suite on H2 passed; n
 | 129 | `one real upload to LinkedIn` | Done by hand by the owner, after QA passes (LinkedIn) | TBD |
 | 130 | `one real upload to Instagram` | Done by hand by the owner, after QA passes (Instagram) | TBD |
 | 131 | `UI against the real backend` | Uploads, Accounts, Developers pages and the phone layout looked at in a browser | Pending |
+
+## MCP tests (docs/mcp.md, design for review)
+
+| S. No | Test method name | Description | Status |
+|---|---|---|---|
+| 132 | `mcp › tools/list` | The 24 tools, each with a description, its fields and its annotations | TBD |
+| 133 | `mcp › no key` | A call without `X-API-Key` is 401 | TBD |
+| 134 | `mcp › one post tool per platform` | Reaches PUBLISHED on the mock | TBD |
+| 135 | `mcp › errors` | An EXPIRED account and a bad field give isError true | TBD |
+| 136 | `mcp › tool unit tests` | Each tool builds the same body as the REST call | TBD |
