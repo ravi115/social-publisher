@@ -10,10 +10,11 @@
 #   --no-localstack  run without LocalStack (no S3 test files); without this flag LOCALSTACK_AUTH_TOKEN must be set
 #
 # Environment: FEATURES (a comma list such as classpath:features/linkedin, default all), SP_IMAGE (default social-publisher:local), LOCALSTACK_AUTH_TOKEN (never printed, never written to a file),
-#              S3_ENDPOINT (the S3 address the replicas use; default http://local-localstack:4566), MOCK_PORT (default 9099).
+#              S3_ENDPOINT (the S3 address the replicas use; default http://local-localstack:4566), MOCK_PORT (default 9099),
+#              RUN_ID (a short name for a parallel run: containers sp-qa-<id>-N, database sp_qa_<id>; give each parallel run its own MOCK_PORT and FIRST_PORT).
 #
 # Groups in Docker Desktop (label com.docker.compose.project): resources in local-ai-stack, replicas in social-publisher.
-# Cleanup removes only the containers sp-qa-* and the database sp_qa. The shared resources keep running.
+# Cleanup removes only this run's containers (sp-qa-*, or sp-qa-<RUN_ID>-*) and its database (sp_qa, or sp_qa_<RUN_ID>). The shared resources keep running.
 set -eu
 set -o pipefail
 
@@ -27,8 +28,11 @@ S3_ENDPOINT=${S3_ENDPOINT:-http://local-localstack:4566}
 BUCKET=sp-test-files
 MOCK_PORT=${MOCK_PORT:-9099}
 API_KEY=api-test-key
-DB_NAME=sp_qa
-FIRST_PORT=8081
+# RUN_ID lets several runs share one machine: its own container names, database, replica ports and mock port.
+RUN_ID=${RUN_ID:-}
+PFX=sp-qa${RUN_ID:+-$RUN_ID}
+DB_NAME=sp_qa${RUN_ID:+_$RUN_ID}
+FIRST_PORT=${FIRST_PORT:-8081}
 
 db=h2
 replicas=1
@@ -78,8 +82,8 @@ drop_db() {
 
 remove_replicas() {
   local n
-  for n in $(docker ps -a --filter 'name=^sp-qa-' --format '{{.Names}}'); do
-    case $n in sp-qa-[0-9]*) docker rm -f "$n" >/dev/null 2>&1 || true ;; esac
+  for n in $(docker ps -a --filter "name=^$PFX-" --format '{{.Names}}'); do
+    case ${n#"$PFX-"} in ''|*[!0-9]*) ;; *) docker rm -f "$n" >/dev/null 2>&1 || true ;; esac
   done
 }
 
@@ -89,11 +93,11 @@ cleanup() {
   if [ $rc -ne 0 ]; then
     # Keep what the replicas logged: the app never logs a token or a signed link.
     mkdir -p api-test/build/qa-logs
-    for c in $(docker ps -a --filter 'name=^sp-qa-' --format '{{.Names}}'); do
+    for c in $(docker ps -a --filter "name=^$PFX-" --format '{{.Names}}'); do
       docker logs "$c" > "api-test/build/qa-logs/$c.log" 2>&1 || true
     done
   fi
-  say "cleaning up: the sp-qa-* containers and the database $DB_NAME (the shared resources stay)"
+  say "cleaning up: the $PFX-* containers and the database $DB_NAME (the shared resources stay)"
   remove_replicas
   drop_db
   rm -rf "$work"
@@ -192,13 +196,13 @@ names=""
 n=1
 while [ "$n" -le "$replicas" ]; do
   port=$((FIRST_PORT + n - 1))
-  say "starting sp-qa-$n from $IMAGE on 127.0.0.1:$port ($db, profile qa)"
-  docker run -d --name "sp-qa-$n" \
-    --label "com.docker.compose.project=$GROUP" --label "com.docker.compose.service=sp-qa-$n" \
+  say "starting $PFX-$n from $IMAGE on 127.0.0.1:$port ($db, profile qa)"
+  docker run -d --name "$PFX-$n" \
+    --label "com.docker.compose.project=$GROUP" --label "com.docker.compose.service=$PFX-$n" \
     --network "$NET" --add-host host.docker.internal:host-gateway \
     -p "127.0.0.1:$port:8080" --env-file "$envfile" "$IMAGE" >/dev/null
   urls="$urls${urls:+,}http://localhost:$port/social-publisher"
-  names="$names${names:+,}sp-qa-$n"
+  names="$names${names:+,}$PFX-$n"
   n=$((n+1))
 done
 rm -f "$envfile" "$work/db.env"
@@ -210,10 +214,10 @@ while [ "$n" -le "$replicas" ]; do
   i=0
   until curl -fs "http://localhost:$port/social-publisher/actuator/health" >/dev/null 2>&1; do
     i=$((i+1))
-    if [ $i -ge 90 ]; then echo "sp-qa-$n did not become healthy; last log lines:" >&2; docker logs --tail 40 "sp-qa-$n" >&2; exit 1; fi
+    if [ $i -ge 90 ]; then echo "$PFX-$n did not become healthy; last log lines:" >&2; docker logs --tail 40 "$PFX-$n" >&2; exit 1; fi
     sleep 2
   done
-  say "sp-qa-$n is healthy"
+  say "$PFX-$n is healthy"
   n=$((n+1))
 done
 
