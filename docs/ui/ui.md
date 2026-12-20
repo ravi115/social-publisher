@@ -74,14 +74,14 @@ The list shows each account with its name, username and status. The platform sig
 **Why:** the app stops being able to post for that account. It does not withdraw access at the platform: remove the app in that platform's settings for connected apps to do that.
 
 ## 5. Theme
-The selector in the header sets **System**, **Light** or **Dark**. It is saved in the browser only; nothing goes to the backend.
+One icon button in the header (monitor, sun or moon) shows the current choice and cycles **System**, **Light**, **Dark** when pressed; it has no text. It is saved in the browser only; nothing goes to the backend.
 
 ## 6. New design (for review)
 **Status: design, for review. No code until the owner approves.**
 
 **Look.** The screens follow the template the owner shared as a picture: Creative Tim's *Material Dashboard* (Bootstrap 4). That means a left sidebar with the active item in a purple pill, a light header with search and round icon buttons, stat cards whose coloured icon tile stands out of the card, colour-headed chart cards (green, orange, red) with a small footer line, and purple and orange card headers with tabs. Only the picture has been shared, not the files; the exact package (the Bootstrap 4 theme or its React edition) is decided when the files arrive, and its licence is checked first, because this repository is public (MIT). The colours and layout come from the template. **The icons do not: wherever a platform appears, its real logo is shown**, full colour and unchanged, as the platform's brand rules ask.
 
-**Navigation (sidebar).** Home, Upload, Uploads, Accounts, Admin, Developers. The theme selector (System, Light, Dark) stays in the header.
+**Navigation (sidebar).** Home, Upload, Uploads, Accounts, Admin, Developers. The theme icon button stays in the header.
 
 ### Buttons and colour rules
 - **Every button is coloured**, in both themes. None is plain text or a bare link: an action is a button (for example **All uploads**, **Track it**).

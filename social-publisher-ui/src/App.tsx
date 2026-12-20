@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { FiBookOpen, FiGrid, FiLogOut, FiMenu, FiSearch, FiSettings, FiUploadCloud, FiUsers, FiList, FiX } from 'react-icons/fi'
+import { FiBookOpen, FiGrid, FiLogOut, FiMenu, FiMonitor, FiMoon, FiSearch, FiSun, FiSettings, FiUploadCloud, FiUsers, FiList, FiX } from 'react-icons/fi'
 import { forgetKey, storedKey, API_ROOT, type Platform } from './api'
 import { PLATFORMS } from './lib/platforms'
 import { chooseTheme, storedTheme, type Theme } from './theme/theme'
@@ -200,22 +200,25 @@ function GoTo({ go }: { go: Go }) {
   )
 }
 
+const NEXT: Record<Theme, Theme> = { system: 'light', light: 'dark', dark: 'system' }
+const THEME_NAME: Record<Theme, string> = { system: 'System theme', light: 'Light theme', dark: 'Dark theme' }
+
+/** One icon button: it shows the current choice and, when pressed, moves to the next. */
 function ThemeSetting() {
   const [theme, setTheme] = useState(storedTheme)
+  const Icon = theme === 'dark' ? FiMoon : theme === 'light' ? FiSun : FiMonitor
   return (
-    <select
-      aria-label="Theme"
-      className="theme-select"
-      value={theme}
-      onChange={(event) => {
-        const next = event.target.value as Theme
-        chooseTheme(next)
-        setTheme(next)
+    <button
+      type="button"
+      className="icon-btn raised"
+      title={`${THEME_NAME[theme]}. Press to change.`}
+      aria-label={`${THEME_NAME[theme]}. Press to change.`}
+      onClick={() => {
+        chooseTheme(NEXT[theme])
+        setTheme(NEXT[theme])
       }}
     >
-      <option value="system">System theme</option>
-      <option value="light">Light theme</option>
-      <option value="dark">Dark theme</option>
-    </select>
+      <Icon aria-hidden="true" />
+    </button>
   )
 }
