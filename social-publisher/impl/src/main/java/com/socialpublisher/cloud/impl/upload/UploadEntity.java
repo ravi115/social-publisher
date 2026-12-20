@@ -11,6 +11,7 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 import java.time.Instant;
+import org.hibernate.Length;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
@@ -31,7 +32,7 @@ public class UploadEntity {
     PostType postType;
 
     @JdbcTypeCode(SqlTypes.LONG32VARCHAR)
-    @Column(name = "request", nullable = false)
+    @Column(name = "request", nullable = false, length = Length.LONG32)
     String request;
 
     @Enumerated(EnumType.STRING)

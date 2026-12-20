@@ -50,5 +50,11 @@ Feature: all replicas stopped with uploads waiting, then started
     * match o2.youtube.videos == '#[2]'
     * def sessions = karate.map(mockCalls('youtube', 'upload_start').calls, function(c) { return c.fields.upload_id })
     * match sessions == '#[2]'
-    * match received(sessions[0]).sha256 == sha('restart-0.mp4', size)
-    * match received(sessions[1]).sha256 == sha('restart-1.mp4', size)
+    # which video starts first after the restart is not fixed: compare the two as a set
+    * def got = []
+    * eval got.push(received(sessions[0]).sha256)
+    * eval got.push(received(sessions[1]).sha256)
+    * def want = []
+    * eval want.push(sha('restart-0.mp4', size))
+    * eval want.push(sha('restart-1.mp4', size))
+    * match got contains only want

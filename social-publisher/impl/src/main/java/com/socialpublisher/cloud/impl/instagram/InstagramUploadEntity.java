@@ -11,6 +11,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.JoinColumns;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import org.hibernate.Length;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
@@ -34,7 +35,7 @@ public class InstagramUploadEntity {
     String containerId;
 
     @JdbcTypeCode(SqlTypes.LONG32VARCHAR)
-    @Column(name = "item_container_ids")
+    @Column(name = "item_container_ids", length = Length.LONG32)
     String itemContainerIds;
 
     @Column(name = "media_id", length = 64)

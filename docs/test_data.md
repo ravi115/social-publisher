@@ -2,12 +2,12 @@
 
 Every test and its status, so we always know what is done. Statuses: **Pass**, **Fail**, **Pending** (to write or run), **TBD** (needs a decision or something outside our control). Update this file whenever a test is added or its result changes. The cases are described in [test](test.md) and the [LLD](lld.md#unit-tests).
 
-Last full run: 2026-12-19. Unit, mock and database tests and the API suite on H2 (`--no-localstack`) passed; nothing failed.
-Replica run: 2026-12-20, `run.sh postgres --replicas 3` with `FEATURES=classpath:features/replicas`: the 10 replica cases passed.
+Last full run: 2026-12-20, on the final image: unit, mock and database tests; the API suite on H2 with LocalStack, on PostgreSQL and on MySQL; the 10 replica cases on 3 replicas. Nothing failed.
+Very large file: a 2.6 GB file through YouTube, LinkedIn and Instagram, 18 cases, 2026-12-20 (`BIG_FILE=… FEATURES=classpath:features/big`, see [test](test.md)).
 
 | Pass | Fail | Pending | TBD | Total |
 |---|---|---|---|---|
-| 408 | 0 | 6 | 12 | 426 |
+| 423 | 0 | 1 | 8 | 432 |
 
 
 ## Mock platform self-tests (JUnit)
@@ -474,8 +474,8 @@ Replica run: 2026-12-20, `run.sh postgres --replicas 3` with `FEATURES=classpath
 
 | S. No | Test method name | Description | Status |
 |---|---|---|---|
-| 415 | `api suite on PostgreSQL` | run.sh postgresql: the whole API suite | Pending |
-| 416 | `api suite on MySQL` | run.sh mysql: the whole API suite | Pending |
+| 415 | `api suite on PostgreSQL` | run.sh postgresql: the whole API suite | Pass |
+| 416 | `api suite on MySQL` | run.sh mysql: the whole API suite | Pass |
 
 ## MCP tests (docs/mcp.md, design for review)
 
@@ -495,3 +495,14 @@ Replica run: 2026-12-20, `run.sh postgres --replicas 3` with `FEATURES=classpath
 | 423 | `one real upload to LinkedIn` | Done by hand by the owner, after QA passes | TBD |
 | 424 | `one real upload to Instagram` | Done by hand by the owner, after QA passes | TBD |
 | 425 | `UI against the real backend` | Uploads, Accounts, Developers pages and the phone layout looked at in a browser | Pending |
+
+## Very large file (2.6 GB, BIG_FILE)
+
+| S. No | Test method name | Description | Status |
+|---|---|---|---|
+| 427 | `big › YouTube` | 78 pieces in order, 5xx and 4xx on the middle piece, dropped connection resumes from YouTube's byte, hung answers time out; SHA-256 intact (6 cases) | Pass |
+| 428 | `big › LinkedIn` | 623 parts with ETags, one finalize, one post; 5xx, 4xx, dropped and hung part; 503 on the post call is FAILED with one post call (6 cases) | Pass |
+| 429 | `big › Instagram` | Over the limit is FAILED with nothing published; 5xx, 4xx, hung status check, broken download (6 cases) | Pass |
+| 430 | `EntityColumnsTest` | Every long-text column carries the long length (MySQL sizes text from length) | Pass |
+| 431 | `StructureTest` | The worker knows no platform; one connection pool | Pass |
+| 432 | `retry-platforms` | The retry and 4xx rules on YouTube and LinkedIn (8 cases) | Pass |

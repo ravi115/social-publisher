@@ -14,6 +14,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.JoinColumns;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import org.hibernate.Length;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
@@ -38,7 +39,7 @@ public class LinkedInUploadEntity {
     LinkedInStep step;
 
     @JdbcTypeCode(SqlTypes.LONG32VARCHAR)
-    @Column(name = "files")
+    @Column(name = "files", length = Length.LONG32)
     String files;
 
     @Column(name = "post_urn", length = 128)

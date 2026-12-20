@@ -11,6 +11,7 @@ import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import java.time.Instant;
 import java.util.UUID;
+import org.hibernate.Length;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
@@ -37,11 +38,11 @@ public class AccountEntity {
     String pictureUrl;
 
     @JdbcTypeCode(SqlTypes.LONG32VARCHAR)
-    @Column(name = "access_token", nullable = false)
+    @Column(name = "access_token", nullable = false, length = Length.LONG32)
     String accessToken;
 
     @JdbcTypeCode(SqlTypes.LONG32VARCHAR)
-    @Column(name = "refresh_token")
+    @Column(name = "refresh_token", length = Length.LONG32)
     String refreshToken;
 
     @Column(name = "scopes", nullable = false, length = 1000)

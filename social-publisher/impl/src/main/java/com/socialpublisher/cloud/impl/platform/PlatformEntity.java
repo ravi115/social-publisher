@@ -9,6 +9,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.UUID;
+import org.hibernate.Length;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
@@ -24,7 +25,7 @@ public class PlatformEntity {
     PlatformType platform;
 
     @JdbcTypeCode(SqlTypes.LONG32VARCHAR)
-    @Column(name = "app_config", nullable = false)
+    @Column(name = "app_config", nullable = false, length = Length.LONG32)
     String appConfig;
 
     @Column(name = "enabled", nullable = false)

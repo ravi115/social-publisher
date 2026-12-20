@@ -240,3 +240,5 @@ Disconnecting an account deletes its uploads (and with them the platform rows). 
 
 ## Engine
 H2 by default; PostgreSQL or MySQL through `DB_URL`. Tables are created and updated at startup by JPA/Hibernate; no Flyway. JSON is stored as text so all three behave the same. All tables use one connection pool ([architecture](architecture.md#pools-and-threads)).
+
+Every long-text column (`clob` above) is declared with `length = Length.LONG32`: MySQL sizes a text column from its length, and the default 255 is too small for a token, a signed link or a request ([test](../social-publisher/impl/src/test/java/com/socialpublisher/cloud/impl/EntityColumnsTest.java)).
