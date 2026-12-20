@@ -1087,7 +1087,7 @@ Done by each platform's `RequestValidator` before the row is saved. Only what we
 | `app.http.api-timeout-seconds` | 60 | An API call with no answer for this long is a timeout |
 | `app.uploads.transfer-timeout-seconds` | 1200 | A file piece with no bytes for this long is a timeout |
 | `app.uploads.require-https` | true | A file link must be `https` (false only in `qa`) |
-| `app.uploads.chunk-mb` | 32 | Most file bytes one step sends (YouTube and LinkedIn video). A crash loses at most this much |
+| `app.uploads.chunk-mb` | 32 | Most file bytes one step sends (YouTube and LinkedIn video). A crash loses at most this much. One step runs per `poll-seconds`, so one upload moves at most `chunk-mb` per `poll-seconds` (32 MB per 5 s by default) |
 | `spring.datasource.hikari.maximum-pool-size` | 10 | The one database pool |
 
 **Access token.** The platform's access token for the account; `UploadContexts` renews it with the refresh token (`PlatformClient.refresh`, YouTube only) when it expires within 2 minutes, then saves it.
@@ -1105,6 +1105,7 @@ Meta's guide suggests checking a container once a minute; 10 seconds worked in t
   - **Sizing.** A step holds one connection; a file piece holds two at once (the read of the caller's host and the send to the platform). At most `app.uploads.max-concurrent` (50) steps run per replica, so 100 connections are the most needed at once. Total 200 and 100 per host leave room for the health check and the sign-in calls. All Instagram calls go to one host, which is why the per-host limit is not small.
   - **Keep-alive.** A connection is reused as long as the server allows (its `Keep-Alive` header, else 5 minutes) up to `time-to-live-seconds`. After `validate-after-inactivity-ms` of silence it is tested before use, so a connection the server closed is replaced and never fails a request.
   - **Timeouts** count time with no bytes, so a file of several GB is not cut while it moves: connect 10 s, wait for a free connection 30 s, API call 60 s without an answer, file piece 20 minutes without bytes. Nothing is timed out from our side while data flows.
+  - YouTube's "how many bytes do you have" question (`received`) carries no bytes, so it is an API call (60 s), not a file piece.
   - **No automatic retry** (`disableAutomaticRetries`). A request the client retried by itself could make a second post. Retrying is the worker's decision only.
   - To be confirmed when coding: the timeout and retry settings behave as described with the Spring Boot 4.2 request factory for Apache HttpClient 5.
 
@@ -1126,7 +1127,7 @@ JUnit, Mockito and AssertJ, in the module of the class under test. API level cas
 | `SignInServiceImpl` | Every `SignInResult`; `state` used once and ignored after 10 minutes; nothing saved on failure |
 | `PlatformClientFactory` | Client kept; rebuilt after `updated_at` changes |
 | `HttpClientConfig` | Pool sizes and timeouts as configured; one pool behind both `RestClient`s; automatic retries off; a connection the server closed is replaced before use |
-| Each `PlatformClient` | Authorization URL; request and response of token and account calls; platform error |
+| Each `PlatformClient` | Authorization URL; request and response of token and account calls; platform error; YouTube's `received` goes on the API client, a piece on the file client |
 | `Account` | `EXPIRED` only when expired with no refresh token |
 | `ApiErrors` | Each exception to its status; `500` has the fixed message and no internal detail |
 | Log masking | Tokens, secrets and codes never appear in a log line |

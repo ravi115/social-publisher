@@ -76,6 +76,27 @@ class PlatformClientTest {
     }
 
     @Test
+    void youTubeAsksHowManyBytesWithTheApiTimeoutAndSendsBytesWithTheFileTimeout() {
+        // received() carries no bytes, so it waits for an answer as long as an API call (60 s), not a file piece (20 min)
+        RestClient.Builder transferBuilder = RestClient.builder();
+        MockRestServiceServer transferServer = MockRestServiceServer.bindTo(transferBuilder).build();
+        server.expect(requestTo("https://upload.test/u?upload_id=1")).andExpect(method(HttpMethod.PUT))
+                .andExpect(header("Content-Range", "bytes */10"))
+                .andRespond(withStatus(HttpStatus.PERMANENT_REDIRECT).header("Range", "bytes=0-3"));
+        transferServer.expect(requestTo("https://upload.test/u?upload_id=1")).andExpect(method(HttpMethod.PUT))
+                .andExpect(header("Content-Range", "bytes 4-9/10"))
+                .andRespond(withStatus(HttpStatus.CREATED).body("{\"id\":\"v1\"}").contentType(MediaType.APPLICATION_JSON));
+        YouTubeClient client = new YouTubeClient(config, urls, builder.build(), transferBuilder.build());
+        TokenSet tokens = new TokenSet("t", null, java.time.Instant.now(), null, java.util.List.of());
+
+        assertThat(client.received("https://upload.test/u?upload_id=1", 10, tokens).nextByte()).isEqualTo(4);
+        assertThat(client.send("https://upload.test/u?upload_id=1", new java.io.ByteArrayInputStream(new byte[6]), 4, 9, 10,
+                tokens).videoId()).isEqualTo("v1");
+        server.verify();
+        transferServer.verify();
+    }
+
+    @Test
     void platformErrorBecomesPlatformCallException() {
         server.expect(requestTo("https://token.test/token")).andRespond(withStatus(HttpStatus.BAD_REQUEST));
         assertThatThrownBy(() -> new YouTubeClient(config, urls, builder.build()).exchangeCode("c", "https://me.test/cb"))

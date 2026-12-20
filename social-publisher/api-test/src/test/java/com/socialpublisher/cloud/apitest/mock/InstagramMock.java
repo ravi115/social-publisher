@@ -93,6 +93,7 @@ final class InstagramMock {
             return c.after(Http.graphError(400, 100, "Invalid parameter: " + problem + " is required"));
         }
         Fault attached = state.attached("instagram", "create_container", c.rec.n, "container");
+        Fault fetch = state.attached("instagram", "create_container", c.rec.n, "fetch");
         Container k = new Container();
         synchronized (state) {
             Instagram ig = state.instagram;
@@ -108,6 +109,12 @@ final class InstagramMock {
             ig.containers.put(k.id, k);
         }
         c.field("container_id", k.id);
+        String link = Http.str(body.get("video_url"));
+        if (fetch != null && link != null) {
+            k.fetching = true;
+            k.notBefore = System.currentTimeMillis() + 1000L * Http.num(fetch.params.get("minSeconds"), 0);
+            Thread.ofVirtual().name("ig-fetch-" + k.id).start(() -> VideoFetch.run(state, k, link, fetch.params));
+        }
         return c.after(Http.json(200, Http.map("id", k.id)));
     }
 
@@ -129,6 +136,8 @@ final class InstagramMock {
             String code;
             if (k.mediaId != null) {
                 code = "PUBLISHED";
+            } else if (k.fetching || System.currentTimeMillis() < k.notBefore) {
+                code = "IN_PROGRESS";
             } else if (k.inProgressLeft > 0) {
                 k.inProgressLeft--;
                 code = "IN_PROGRESS";
@@ -169,7 +178,7 @@ final class InstagramMock {
                 c.field("publish_calls_for_container", k.publishCalls);
                 if (k.mediaId != null) {
                     answer = Http.graphError(400, 9007, "The media is already published (container " + k.id + ")");
-                } else if (k.inProgressLeft > 0) {
+                } else if (k.inProgressLeft > 0 || k.fetching) {
                     answer = Http.graphError(400, 9007, "The media is not ready for publishing, please wait for a moment");
                 } else if (!k.finalStatus.equals("FINISHED")) {
                     answer = Http.graphError(400, 9007, "The media is not ready for publishing: " + k.finalStatus);

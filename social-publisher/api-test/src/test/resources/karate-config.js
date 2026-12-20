@@ -15,7 +15,8 @@ function fn() {
     mockUrl: 'http://localhost:' + (karate.properties['mockPort'] || '9099'),
     // The same mock, as a replica container reaches it. Use this in a link the application will read.
     mockUrlForApp: 'http://host.docker.internal:' + (karate.properties['mockPort'] || '9099'),
-    // LocalStack test files: { s3_endpoint, bucket, files: { '1kb': { name, size, sha256, url }, '5mb': ..., '40mb': ..., '100mb': ... } }
+    // LocalStack test files: { s3_endpoint, host_endpoint, bucket, chunk_mb, transfer_timeout_seconds,
+    //   files: { '1kb': { name, size, sha256, url }, '5mb': ..., '40mb': ..., '100mb': ..., 'big': ... (only with BIG_FILE) } }
     testFiles: files,
     auth: { 'X-API-Key': apiKey },
     configs: {
