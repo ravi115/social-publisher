@@ -26,7 +26,8 @@ final class MockState {
                     "upload_thumbnail", "upload_captions", "finalize_video", "video_status", "asset_status", "post_create",
                     "post_get", "post_update", "post_delete"),
             "files", Set.of("file_get", "file_head"));
-    static final Set<String> KINDS = Set.of("fail", "timeout", "drop", "complete-then-hold", "slow", "close-after", "container", "processing");
+    static final Set<String> KINDS = Set.of("fail", "timeout", "drop", "complete-then-hold", "slow", "close-after", "container", "processing",
+            "fetch");
     static final long WAIT_MS = TimeUnit.MINUTES.toMillis(30);
 
     private final Object lock = new Object();
@@ -344,6 +345,9 @@ final class MockState {
         String mediaId;
         int publishCalls;
         int statusChecks;
+        /** True while the mock, as Instagram does, downloads the container's video_url. */
+        volatile boolean fetching;
+        long notBefore;
     }
 
     static final class Media {

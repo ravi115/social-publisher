@@ -183,6 +183,44 @@ class MockPlatformTest {
     }
 
     @Test
+    void instagramFetchReadsTheLinkLikeInstagramAndEndsInErrorWhenTooLargeOrCut() throws Exception {
+        long size = 3_000_000;
+        String link = base + "/files/range/reel.mp4?size=" + size;
+        fault("platform", "instagram", "kind", "fetch", "nth", 1);
+        fault("platform", "instagram", "kind", "fetch", "nth", 2, "maxBytes", size - 1);
+        fault("platform", "instagram", "kind", "fetch", "nth", 3, "cutAt", 1_000_000);
+        String ok = (String) send("POST", "/v27.0/1001/media", map("media_type", "REELS", "video_url", link), BEARER, TOKEN).json().get("id");
+        String big = (String) send("POST", "/v27.0/1001/media", map("media_type", "REELS", "video_url", link), BEARER, TOKEN).json().get("id");
+        String cut = (String) send("POST", "/v27.0/1001/media", map("media_type", "REELS", "video_url", link), BEARER, TOKEN).json().get("id");
+        Map<String, Object> okStatus = waitContainer(ok);
+        assertEquals("FINISHED", okStatus.get("status_code"));
+        Map<String, Object> got = send("GET", "/mock/received?upload=" + ok, null).json();
+        assertEquals(size, ((Number) got.get("bytes")).longValue());
+        assertEquals(Content.sha256("reel.mp4", size), got.get("sha256"));
+        assertEquals(true, got.get("complete"));
+        Map<String, Object> bigStatus = waitContainer(big);
+        assertEquals("ERROR", bigStatus.get("status_code"));
+        assertTrue(bigStatus.get("status").toString().startsWith(VideoFetch.TOO_LARGE), bigStatus.toString());
+        Map<String, Object> cutStatus = waitContainer(cut);
+        assertEquals("ERROR", cutStatus.get("status_code"));
+        assertTrue(cutStatus.get("status").toString().startsWith(VideoFetch.NOT_FETCHED), cutStatus.toString());
+        assertEquals(1_000_000L, ((Number) send("GET", "/mock/received?upload=" + cut, null).json().get("bytes")).longValue());
+        assertEquals(200, send("POST", "/v27.0/1001/media_publish", map("creation_id", ok), BEARER, TOKEN).status);
+        assertEquals(400, send("POST", "/v27.0/1001/media_publish", map("creation_id", big), BEARER, TOKEN).status);
+    }
+
+    private static Map<String, Object> waitContainer(String id) throws Exception {
+        for (int i = 0; i < 100; i++) {
+            Map<String, Object> s = send("GET", "/v27.0/" + id + "?fields=status_code,status", null, BEARER, TOKEN).json();
+            if (!"IN_PROGRESS".equals(s.get("status_code"))) {
+                return s;
+            }
+            Thread.sleep(100);
+        }
+        throw new AssertionError("container " + id + " stayed IN_PROGRESS");
+    }
+
+    @Test
     void instagramContainerErrorAndExpiredNeverPublish() throws Exception {
         fault("platform", "instagram", "kind", "container", "nth", 1, "inProgress", 1, "final", "ERROR", "message", "Error: bad video");
         fault("platform", "instagram", "kind", "container", "nth", 2, "final", "EXPIRED");

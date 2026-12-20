@@ -138,7 +138,7 @@ final class ControlApi {
             }
             if (call == null) {
                 call = switch (kind) {
-                    case "container" -> "create_container";
+                    case "container", "fetch" -> "create_container";
                     case "processing" -> platform.equals("youtube") ? "upload_start" : "init_video";
                     default -> null;
                 };
@@ -149,8 +149,9 @@ final class ControlApi {
             if (nth < 0 || times < 1) {
                 return Http.bad(400, "nth is 0 (every call) or 1 and up; times is 1 and up");
             }
-            if (kind.equals("container") && !platform.equals("instagram") || kind.equals("processing") && platform.equals("instagram")) {
-                return Http.bad(400, "container is for instagram; processing is for youtube and linkedin");
+            if ((kind.equals("container") || kind.equals("fetch")) && !platform.equals("instagram")
+                    || kind.equals("processing") && platform.equals("instagram")) {
+                return Http.bad(400, "container and fetch are for instagram; processing is for youtube and linkedin");
             }
             Fault made = state.addFault(platform, call, nth, times, kind, f);
             created.add(made.toMap());

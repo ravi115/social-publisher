@@ -107,6 +107,7 @@ Our service reads the caller's file from a link, so a test needs a link that beh
 - **Signature checking is turned on** (`S3_SKIP_SIGNATURE_VALIDATION=0`). By default LocalStack skips it, and then a wrong link would pass.
 - **Links are signed for `local-localstack:4566`**, the name the QA replicas use, not for `localhost`. The signature covers the host, so a link made for `localhost` would be refused when the replica uses it. Signing needs no network, so the test runner can do it.
 - **Test files:** a 1 KB file, a 5 MB image, a 40 MB file (two pieces of 32 MB), a 100 MB file (a document in one request, a video in many parts). Their SHA-256 is written down when they are made; the mock compares it with what it received, so a piece that is missing, doubled or out of order is caught.
+- **A real large file:** `BIG_FILE=<path>` streams that file to the bucket as the test file `big` (size and SHA-256 written down) and removes it after the run.
 - **The licence:** the test image is pinned to `localstack/localstack:4.14.0`, the last one that starts without an account or token; newer images need an auth token.
 - Odd hosts (answers `200` to a range, no size) cannot be made with real S3, so the mock serves those ([below](#the-mock-platform)).
 
@@ -119,6 +120,8 @@ Our service reads the caller's file from a link, so a test needs a link that beh
 4. Wait for `/actuator/health` on every replica.
 5. Start the mock, make the test files and links, run the Karate suite.
 6. Remove the `sp-qa-*` containers and drop `sp_qa`. The shared resources stay running.
+
+`CHUNK_MB` and `TRANSFER_TIMEOUT_SECONDS` set the replicas' `chunk-mb` and `transfer-timeout-seconds` (to send big files fast and time out a hung piece in a minute).
 
 `RUN_ID=<name>` lets runs go in parallel: containers `sp-qa-<name>-N`, database `sp_qa_<name>`; give each its own `MOCK_PORT` and `FIRST_PORT`.
 
@@ -165,6 +168,7 @@ Its behaviour is set per test through `POST /mock/faults`, one fault at a time, 
 | `slow` | Answers after a set delay (a long file send) |
 | `container` | Instagram container reports `IN_PROGRESS` N times, then `FINISHED`, `ERROR` or `EXPIRED` |
 | `processing` | YouTube or LinkedIn video reports processing N times, then done or failed |
+| `fetch` | The Instagram container reads its `video_url` as Instagram does (size and SHA-256 recorded); `ERROR` over `maxBytes` or when the read breaks at `cutAt` |
 
 The mock also serves files at `/files/...` in four modes for the cases LocalStack cannot make: `range` (answers `206`), `no-range` (ignores `Range`, answers `200`), `get-only` (refuses `HEAD`), `no-size` (no `Content-Length`).
 
@@ -212,6 +216,21 @@ The mock also serves files at `/files/...` in four modes for the cases LocalStac
 | The mock closes an idle connection, then a call is made | The call succeeds on a new connection |
 | A 100 MB file read slowly (the mock pauses between chunks, under the timeout) | Not cut; SHA-256 matches |
 | Get, change and delete (YouTube, LinkedIn); get (Instagram) | Right call and token; no upload row created |
+
+### Very large files
+`FEATURES=classpath:features/big BIG_FILE=<file> CHUNK_MB=32 TRANSFER_TIMEOUT_SECONDS=60 api-test/run.sh postgres`; without `BIG_FILE` these cases are skipped.
+
+On 2026-12-20 a 2.6 GB file passed all 18 cases in 20.5 minutes at about 30 MB/s: one step per `poll-seconds` (1 s in `qa`) sets the speed, not the network.
+
+| Case | Expected |
+|---|---|
+| YouTube, LinkedIn: the whole file | `PUBLISHED`; the mock's SHA-256 and size match; one piece of `chunk-mb` per step (YouTube), every part in order with its ETag and one finish (LinkedIn); the mock's byte count rises while the status is `PROCESSING` |
+| A `5xx`, a dropped connection, or a hung answer on a piece in the middle | Retried; resumed from the byte YouTube reports (from the first part not saved on LinkedIn); one session, one video or post; SHA-256 matches |
+| A `4xx` on a piece in the middle | `FAILED` at once with the platform's message; nothing more sent |
+| YouTube's "how many bytes" question hangs | Times out after the API timeout, not the file timeout, then resumes |
+| LinkedIn `POST /rest/posts` fails after the file | `FAILED` with the interrupted message; the post call made once |
+| Instagram reel under its 300 MB limit, and each fault while Instagram reads the link | `PUBLISHED`, the mock read every byte, one post; a `4xx` fails at once; a broken read is `FAILED` with Instagram's message |
+| Instagram reel over 300 MB | `FAILED` with Instagram's message; nothing published |
 
 Real platforms are not used here. Before a release, one real upload per platform is done by hand (see below).
 

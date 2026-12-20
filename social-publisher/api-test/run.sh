@@ -11,7 +11,10 @@
 #
 # Environment: FEATURES (a comma list such as classpath:features/linkedin, default all), SP_IMAGE (default social-publisher:local),
 #              S3_ENDPOINT (the S3 address the replicas use; default http://local-localstack:4566), MOCK_PORT (default 9099),
-#              RUN_ID (a short name for a parallel run: containers sp-qa-<id>-N, database sp_qa_<id>; give each parallel run its own MOCK_PORT and FIRST_PORT).
+#              RUN_ID (a short name for a parallel run: containers sp-qa-<id>-N, database sp_qa_<id>; give each parallel run its own MOCK_PORT and FIRST_PORT),
+#              BIG_FILE (a path: that file is streamed to the bucket as the test file "big" and removed after; needs LocalStack),
+#              CHUNK_MB (the replicas' app.uploads.chunk-mb; default the qa profile's 1),
+#              TRANSFER_TIMEOUT_SECONDS (the replicas' app.uploads.transfer-timeout-seconds; default 1200).
 #
 # Groups in Docker Desktop (label com.docker.compose.project): resources in local-ai-stack, replicas in social-publisher.
 # Cleanup removes only this run's containers (sp-qa-*, or sp-qa-<RUN_ID>-*) and its database (sp_qa, or sp_qa_<RUN_ID>). The shared resources keep running.
@@ -43,12 +46,21 @@ while [ $# -gt 0 ]; do
     --replicas) [ $# -ge 2 ] || { echo "--replicas needs a number" >&2; exit 2; }; shift; replicas=$1 ;;
     --replicas=*) replicas=${1#--replicas=} ;;
     --no-localstack) use_localstack=0 ;;
-    -h|--help) sed -n '2,17p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
     *) echo "unknown argument: $1 (see --help)" >&2; exit 2 ;;
   esac
   shift
 done
 case $replicas in ''|*[!0-9]*|0) echo "--replicas needs a number of 1 or more" >&2; exit 2 ;; esac
+BIG_FILE=${BIG_FILE:-}
+CHUNK_MB=${CHUNK_MB:-}
+TRANSFER_TIMEOUT_SECONDS=${TRANSFER_TIMEOUT_SECONDS:-}
+if [ -n "$BIG_FILE" ]; then
+  [ -f "$BIG_FILE" ] && [ -r "$BIG_FILE" ] || { echo "BIG_FILE $BIG_FILE is not a readable file" >&2; exit 2; }
+  [ "$use_localstack" = 1 ] || { echo "BIG_FILE needs LocalStack (drop --no-localstack)" >&2; exit 2; }
+fi
+case $CHUNK_MB in ''|[1-9]|[1-9][0-9]|[1-9][0-9][0-9]) ;; *) echo "CHUNK_MB must be a number from 1 to 999" >&2; exit 2 ;; esac
+case $TRANSFER_TIMEOUT_SECONDS in *[!0-9]*|0*) echo "TRANSFER_TIMEOUT_SECONDS must be a number of seconds" >&2; exit 2 ;; esac
 if [ "$db" = h2 ] && [ "$replicas" -gt 1 ]; then
   echo "H2 is in memory and cannot be shared by $replicas replicas: use postgres or mysql" >&2; exit 2
 fi
@@ -61,6 +73,7 @@ work=$(mktemp -d)
 chmod 700 "$work"
 envfile=$work/replica.env
 started_db=0
+big_key=""
 say() { echo "[qa] $*"; }
 
 # ---- database helpers (the passwords stay inside the containers' own environment) ---------------------------------------
@@ -95,6 +108,10 @@ cleanup() {
   say "cleaning up: the $PFX-* containers and the database $DB_NAME (the shared resources stay)"
   remove_replicas
   drop_db
+  if [ -n "$big_key" ]; then
+    docker exec -e AWS_ACCESS_KEY_ID=test -e AWS_SECRET_ACCESS_KEY=test -e AWS_DEFAULT_REGION=us-east-1 local-localstack \
+      awslocal s3 rm "s3://$BUCKET/$big_key" --only-show-errors >/dev/null 2>&1 || true
+  fi
   rm -rf "$work"
   exit $rc
 }
@@ -181,6 +198,8 @@ mock=http://host.docker.internal:$MOCK_PORT
   printf 'APP_API_KEY=%s\n' "$API_KEY"
   printf 'APP_ENCRYPTION_KEY=%s\n' "$(openssl rand -base64 32)"        # throwaway, new each run
   printf 'OAUTH_REDIRECT_BASE=https://test.invalid/social-publisher\n'
+  [ -z "$CHUNK_MB" ] || printf 'APP_UPLOADS_CHUNKMB=%s\n' "$CHUNK_MB"
+  [ -z "$TRANSFER_TIMEOUT_SECONDS" ] || printf 'APP_UPLOADS_TRANSFERTIMEOUTSECONDS=%s\n' "$TRANSFER_TIMEOUT_SECONDS"
   for p in YOUTUBE LINKEDIN INSTAGRAM; do
     for u in AUTHORIZE TOKEN API; do printf 'APP_%s_%s_URL=%s\n' "$p" "$u" "$mock"; done
   done
@@ -237,9 +256,27 @@ if [ "$use_localstack" = 1 ]; then
     url=$(aws_in sh -c "aws configure set default.s3.signature_version s3v4 && aws --endpoint-url '$S3_ENDPOINT' s3 presign 's3://$BUCKET/$name' --expires-in 86400")
     entries="$entries${entries:+,}\"$label\":{\"name\":\"$name\",\"size\":$size,\"sha256\":\"$sum\",\"url\":\"$url\"}"
   done
-  printf '{"localstack":true,"s3_endpoint":"%s","bucket":"%s","files":{%s}}\n' "$S3_ENDPOINT" "$BUCKET" "$entries" > "$files_json"
+  if [ -n "$BIG_FILE" ]; then
+    # Streamed through stdin: no copy is kept on the host or in the container. The object is removed at cleanup.
+    name=$(basename "$BIG_FILE")
+    big_key="big${RUN_ID:+-$RUN_ID}/$name"
+    size=$(wc -c < "$BIG_FILE" | tr -d ' ')
+    case $(printf '%s' "$name" | tr '[:upper:]' '[:lower:]') in
+      *.mp4) type=video/mp4 ;; *.mov) type=video/quicktime ;; *.jpg|*.jpeg) type=image/jpeg ;; *.pdf) type=application/pdf ;;
+      *) type=application/octet-stream ;;
+    esac
+    say "streaming $name ($size bytes) to s3://$BUCKET/$big_key"
+    sum=$(sha256_of "$BIG_FILE")
+    docker exec -i -e AWS_ACCESS_KEY_ID=test -e AWS_SECRET_ACCESS_KEY=test -e AWS_DEFAULT_REGION=us-east-1 local-localstack \
+      awslocal s3 cp - "s3://$BUCKET/$big_key" --content-type "$type" --only-show-errors < "$BIG_FILE"
+    url=$(aws_in sh -c "aws configure set default.s3.signature_version s3v4 && aws --endpoint-url '$S3_ENDPOINT' s3 presign 's3://$BUCKET/$big_key' --expires-in 86400")
+    entries="$entries${entries:+,}\"big\":{\"name\":\"$name\",\"size\":$size,\"sha256\":\"$sum\",\"type\":\"$type\",\"url\":\"$url\"}"
+  fi
+  # host_endpoint: the same S3 as the test runner (and the mock acting as Instagram) reach it, for the links signed for S3_ENDPOINT.
+  printf '{"localstack":true,"s3_endpoint":"%s","host_endpoint":"http://127.0.0.1:4566","bucket":"%s","chunk_mb":%s,"transfer_timeout_seconds":%s,"files":{%s}}\n' \
+    "$S3_ENDPOINT" "$BUCKET" "${CHUNK_MB:-1}" "${TRANSFER_TIMEOUT_SECONDS:-1200}" "$entries" > "$files_json"
 else
-  printf '{"localstack":false,"files":{}}\n' > "$files_json"
+  printf '{"localstack":false,"chunk_mb":%s,"transfer_timeout_seconds":%s,"files":{}}\n' "${CHUNK_MB:-1}" "${TRANSFER_TIMEOUT_SECONDS:-1200}" > "$files_json"
 fi
 
 # ---- 6. the suite (the mock starts inside it, on port $MOCK_PORT) ---------------------------------------------------------

@@ -111,9 +111,10 @@ public class YouTubeClient extends AbstractPlatformClient implements YouTubePubl
         return location.toString();
     }
 
+    /** A call without bytes, so it waits for its answer as long as any API call, not as long as a file piece. */
     @Override
     public ResumeState received(String uploadUri, long size, TokenSet tokens) {
-        ResponseEntity<String> response = execute(() -> transfer.put().uri(URI.create(uploadUri))
+        ResponseEntity<String> response = execute(() -> http.put().uri(URI.create(uploadUri))
                 .header("Authorization", "Bearer " + tokens.accessToken())
                 .header(HttpHeaders.CONTENT_RANGE, "bytes */" + size)
                 .header(HttpHeaders.CONTENT_LENGTH, "0")
