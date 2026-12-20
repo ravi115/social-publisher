@@ -888,6 +888,7 @@ classDiagram
 - A `step` saves its own platform row **before** it returns, the moment a platform call gives it something worth keeping (a container, an upload address, a part's ETag, the post ID). The `upload` row is saved after. A crash between the two leaves the platform row ahead, and the next step reads it first, so nothing is repeated that was already done.
 - `InstagramClient`, `YouTubeClient` and `LinkedInClient` implement the `...Publisher` interfaces on the shared pool (`http` for calls, `transfer` for file bytes) ([platform clients](#platform-clients)). They send the caller's fields unchanged, add only what the platform needs (`media_type`, `author`, `lifecycleState`), and turn a platform error into `PlatformCallException`.
 - `FileSource` is the only way a file enters the service, and it never holds more than one piece. It works with any host, because a pre-signed link (S3, R2) is signed for `GET` only, so `HEAD` would be refused. **Size and type:** a `GET` with `Range: bytes=0-0`; the total is in `Content-Range`. A host that ignores `Range` answers `200`, and `Content-Length` is the size; the connection is closed. **A piece:** a `GET` with `Range`. If the host answers `200` instead of `206`, the piece is read from the start and the bytes before it are skipped. A link that gives no size is refused with `400`: YouTube and LinkedIn both need the size before the first byte.
+  **Redirects:** if the link answers with a redirect, `FileSource` follows it itself, at most 5 hops, then fails. **Aborting:** closing a partial read cuts the connection instead of downloading the rest.
 
 ### States and steps
 ```mermaid
@@ -1088,7 +1089,10 @@ Done by each platform's `RequestValidator` before the row is saved. Only what we
 | `app.uploads.chunk-mb` | 32 | Most file bytes one step sends (YouTube and LinkedIn video). A crash loses at most this much |
 | `spring.datasource.hikari.maximum-pool-size` | 10 | The one database pool |
 
-**Context and tokens.** A step gets an `UploadContext` (account, platform registration, tokens). `UploadContexts` renews the access token through `PlatformClient.refresh` when it expires within 2 minutes, and saves it. **Files.** `FileSource` uses Apache HttpClient directly: a ranged read, up to 5 redirects followed by itself, and closing a partial read aborts the connection instead of draining it. **Errors.** A platform refusal reaches the caller of a direct call as `502` with `source`, `platform_status` and `platform_error`; a bad request answers `400` naming the fields by the caller's JSON names. A step that dies on a linkage error is stored as `FAILED` with a fixed message, never left held. **Tests.** `FEATURES=classpath:features/<path>.feature ./api-test/run.sh` runs one feature.
+**Access token.** The platform's access token for the account; `UploadContexts` renews it with the refresh token (`PlatformClient.refresh`, YouTube only) when it expires within 2 minutes, then saves it.
+**Errors.** A platform refusal on a direct call is `502`; a bad request is `400` naming the fields as the caller wrote them.
+**Linkage errors.** A step that dies on one is stored as `FAILED` with a fixed message, never left held.
+**Tests.** `FEATURES=classpath:features/<path>.feature ./api-test/run.sh` runs one feature.
 
 Meta's guide suggests checking a container once a minute; 10 seconds worked in the test on 2026-12-19, and the value is configurable. If a hold is ever lost while a step is sending, a second replica may repeat that piece; for YouTube and LinkedIn that is the same bytes to the same place, so it does no harm.
 

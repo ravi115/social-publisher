@@ -5,6 +5,7 @@ Publishes to YouTube, LinkedIn and Instagram. Gradle multi-module Spring Boot 4.
 ## Working agreement
 - Design and build one part at a time (approval gate below).
 - Documents are short and hold only what was asked and reviewed.
+- Every explanation in a document is one precise line; if one line cannot be precise, two lines at most.
 - One uniform, production design; no per-platform workarounds.
 - Commit and push after a verified change; keep `docs/` current.
 
