@@ -13,6 +13,8 @@ import org.apache.hc.client5.http.config.RequestConfig;
 import org.apache.hc.client5.http.classic.methods.HttpGet;
 import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
 import org.apache.hc.core5.http.ClassicHttpResponse;
+import org.apache.hc.core5.io.CloseMode;
+import org.apache.hc.core5.io.ModalCloseable;
 import org.apache.hc.core5.http.Header;
 import org.apache.hc.core5.http.HttpEntity;
 import org.apache.hc.core5.util.Timeout;
@@ -48,7 +50,10 @@ public class FileSource {
 
     public Info info(String url) {
         URI uri = RequestFields.address(url);
-        try (ClassicHttpResponse response = get(uri, "bytes=0-0")) {
+        ClassicHttpResponse response = null;
+        boolean wholeFileAnswer = false;
+        try {
+            response = get(uri, "bytes=0-0");
             int status = response.getCode();
             String type = response.getFirstHeader("Content-Type") == null ? "application/octet-stream"
                     : response.getFirstHeader("Content-Type").getValue();
@@ -61,6 +66,7 @@ public class FileSource {
             } else if (status == 200) {
                 HttpEntity entity = response.getEntity();
                 if (entity != null && entity.getContentLength() >= 0) {
+                    wholeFileAnswer = true;
                     return new Info(entity.getContentLength(), type);
                 }
             } else {
@@ -69,6 +75,13 @@ public class FileSource {
             throw new InvalidRequestException("The file link does not give the size of the file: " + describe(uri));
         } catch (IOException e) {
             throw PlatformCallException.network("The file link could not be reached: " + describe(uri), e);
+        } finally {
+            // A close would read the rest of a whole-file answer to reuse the connection: drop it instead.
+            if (wholeFileAnswer) {
+                drop(response);
+            } else {
+                close(response);
+            }
         }
     }
 
@@ -94,7 +107,7 @@ public class FileSource {
             if (status == 200 && first > 0) {
                 body.skipNBytes(first);
             }
-            return new Limited(body, response, last - first + 1);
+            return new Limited(body, response, last - first + 1, status == 206);
         } catch (IOException e) {
             close(response);
             throw PlatformCallException.network("The file link could not be read: " + describe(uri), e);
@@ -127,6 +140,15 @@ public class FileSource {
         throw new InvalidRequestException("The file link redirects too many times: " + describe(start));
     }
 
+    /** Closes the connection at once without reading what is left of the body. */
+    private static void drop(ClassicHttpResponse response) {
+        if (response instanceof ModalCloseable modal) {
+            modal.close(CloseMode.IMMEDIATE);
+        } else {
+            close(response);
+        }
+    }
+
     private static void close(ClassicHttpResponse response) {
         if (response != null) {
             try {
@@ -154,12 +176,15 @@ public class FileSource {
     private static final class Limited extends InputStream {
         private final InputStream in;
         private final ClassicHttpResponse response;
+        private final boolean exact;
         private long remaining;
 
-        Limited(InputStream in, ClassicHttpResponse response, long remaining) {
+        /** exact: the host sent only the range, so once it is read the response has nothing left to drain. */
+        Limited(InputStream in, ClassicHttpResponse response, long remaining, boolean exact) {
             this.in = in;
             this.response = response;
             this.remaining = remaining;
+            this.exact = exact;
         }
 
         @Override
@@ -188,7 +213,12 @@ public class FileSource {
 
         @Override
         public void close() throws IOException {
-            response.close();
+            if (exact && remaining <= 0) {
+                response.close();
+            } else {
+                // close() would read the rest of the body first, which may be a whole file.
+                drop(response);
+            }
         }
     }
 }
