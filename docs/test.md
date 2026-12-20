@@ -120,7 +120,7 @@ Our service reads the caller's file from a link, so a test needs a link that beh
 5. Start the mock, make the test files and links, run the Karate suite.
 6. Remove the `sp-qa-*` containers and drop `sp_qa`. The shared resources stay running.
 
-`RUN_ID=<name>` lets runs go in parallel: containers `sp-qa-<name>-N`, database `sp_qa_<name>`; give each its own `MOCK_PORT` and `FIRST_PORT`.
+`RUN_ID=<name>` lets runs go in parallel: containers `sp-qa-<name>-N`, database `sp_qa_<name>`, test files under `<name>/` in the bucket; give each its own `MOCK_PORT` and `FIRST_PORT`.
 
 It must pass on H2, PostgreSQL and MySQL, and on three replicas on PostgreSQL.
 
@@ -170,6 +170,11 @@ The mock also serves files at `/files/...` in four modes for the cases LocalStac
 
 ### Several replicas
 `run.sh postgres --replicas 3` starts three replicas on one PostgreSQL (H2 cannot be shared) and one mock. The tests send each request to a different replica, and read the status from another.
+
+- The cases are in `features/replicas` (tag `@replicas`) and run only when named: `FEATURES=classpath:features/replicas run.sh postgres --replicas 3`.
+- To know which replica holds a row, the other two are frozen (`docker pause`) while it takes it; it is then killed (`docker kill`) and the others let go.
+- The mock logs when each call starts and ends, so two steps of one account at once would show as overlapping calls.
+- Timings go to `api-test/build/replicas-report.txt`.
 
 | Case | Expected |
 |---|---|
