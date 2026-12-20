@@ -9,15 +9,16 @@ button,
   min-height: 38px;
   padding: 7px 16px;
   border-radius: var(--radius);
-  border: 1px solid var(--line);
-  background: var(--surface);
-  color: var(--text);
+  border: 1px solid transparent;
+  background: linear-gradient(135deg, var(--cyan), var(--cyan-2));
+  color: var(--on-color);
+  box-shadow: 0 4px 12px -4px rgb(0 131 143 / 0.7);
   cursor: pointer;
   text-decoration: none;
 }
 button:hover:not(:disabled),
 .button:hover {
-  background: var(--surface-2);
+  filter: brightness(1.1);
 }
 button:disabled {
   opacity: 0.55;
@@ -35,31 +36,22 @@ button.primary:hover:not(:disabled),
   filter: brightness(1.08);
   background: linear-gradient(135deg, var(--purple), var(--purple-2));
 }
-button.danger {
-  color: var(--red);
-  border-color: currentcolor;
-  background: transparent;
-}
-:root[data-theme='dark'] button.danger {
-  color: #ff8a80;
-}
+button.danger,
 button.danger.solid {
-  background: var(--red);
+  background: linear-gradient(135deg, var(--red), var(--red-2));
   border-color: transparent;
   color: var(--on-color);
+  box-shadow: 0 4px 12px -4px rgb(198 40 40 / 0.7);
 }
 button.quiet,
 button.link {
-  background: transparent;
+  background: linear-gradient(135deg, var(--orange), var(--orange-2));
   border-color: transparent;
-  color: inherit;
-  text-decoration: underline;
-  min-height: 0;
-  padding: 2px 6px;
-}
-button.link {
-  color: var(--purple);
-  display: inline;
+  color: var(--on-color);
+  box-shadow: 0 4px 12px -4px rgb(180 83 9 / 0.7);
+  min-height: 30px;
+  padding: 3px 12px;
+  font-size: 0.88rem;
 }
 .small-btn {
   min-height: 30px;
@@ -307,12 +299,14 @@ label.check {
 }
 .tabs button {
   background: transparent;
+  box-shadow: none;
   border: 0;
   color: var(--on-color);
   min-height: 34px;
   padding: 4px 14px;
 }
 .tabs button:hover:not(:disabled) {
+  filter: none;
   background: rgb(255 255 255 / 0.15);
 }
 .tabs button[aria-selected='true'] {
