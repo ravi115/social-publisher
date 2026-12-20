@@ -762,6 +762,7 @@ classDiagram
     <<interface>>
     +findDue(Instant now, Pageable page) List~UploadEntity~
     +claim(UUID accountId, UUID id, Instant now, Instant until) int
+    +lockActive(UUID accountId, Collection done) List~UploadEntity~
   }
   class UploadEntity {
     -UploadKey key
@@ -792,7 +793,7 @@ classDiagram
 - `UploadRepositoryImpl` is the database operations on the `upload` table. Each platform repository does the same for its own table, with its own entity and JPA repository (`InstagramUploadEntity`, `YouTubeUploadEntity`, `LinkedInUploadEntity`); a platform repository never reads another platform's table.
 - `UploadKey` is the composite primary key (`account_id`, `id`). Every method takes the account ID; there is no lookup by `id` alone.
 - `claim` is one `UPDATE ... SET claimed_until = :until WHERE account_id = :a AND id = :id AND (claimed_until IS NULL OR claimed_until < :now)`. It returns `1` for the one replica that got the row and `0` for the others. It works the same on H2, PostgreSQL and MySQL.
-- `claimDue` takes rows with `next_run_at <= now` and a status that is not `PUBLISHED` or `FAILED`, skips an account that already has a claimed row, and claims them one by one.
+- `claimDue` takes rows with `next_run_at <= now` and a status that is not `PUBLISHED` or `FAILED`, and claims them one by one. Each claim first locks the account's unfinished rows (`lockActive`, `SELECT ... FOR UPDATE`) and skips the row if one of them is held, so two replicas never hold two rows of one account.
 - `update` writes the result of a step (status, `next_run_at`, `attempts`, `error`) and clears `claimed_until`, in one short transaction.
 
 ### Worker and uploaders
@@ -1133,7 +1134,7 @@ JUnit, Mockito and AssertJ, in the module of the class under test. API level cas
 | `InstagramRequestValidator` | Required field per type; story with neither or both of image and video; carousel with 1 or 21 items |
 | `YouTubeRequestValidator` | `video_url` required; `video_url` and `thumbnail_url` must be HTTPS; privacy left out is allowed |
 | `LinkedInRequestValidator` | Required field per type (`commentary`, `images` 1 to 20, `video_url`, `document_url` with `title`, `article.source`, `poll`, `reshareContext.parent`); every file link HTTPS |
-| `UploadRepositoryImpl` | One replica wins a claim; a claimed row is skipped until the lease ends; no lookup without the account ID; same `id` under another account is not found |
+| `UploadRepositoryImpl` | One replica wins a claim; two replicas claiming two rows of one account at once take only one; a claimed row is skipped until the lease ends; no lookup without the account ID; same `id` under another account is not found |
 | Platform upload repositories | Each saves and reads only its own table; deleting an upload deletes its platform row |
 | `UploadWorker` | Each status runs the platform's step; a failing step leaves the row retryable; slot limit respected; one running step per account; knows no platform |
 | `InstagramUploader` | Create, check and publish calls with the caller's fields unchanged; `PUBLISHING` after a crash asks Instagram first and does not publish twice; container `PUBLISHED` after a crash ends `PUBLISHED` with no `post_id`; `4xx` fails at once; `5xx` retries with the delays |

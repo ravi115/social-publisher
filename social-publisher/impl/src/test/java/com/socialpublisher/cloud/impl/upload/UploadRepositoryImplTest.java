@@ -133,6 +133,38 @@ class UploadRepositoryImplTest {
     }
 
     @Test
+    void twoReplicasClaimingTwoRowsOfOneAccountAtOnceTakeOnlyOne() throws Exception {
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            for (int round = 0; round < 100; round++) {
+                jdbc.update("delete from upload");
+                Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
+                UUID account = UUID.randomUUID();
+                UUID[] rows = {UUID.randomUUID(), UUID.randomUUID()};
+                accepted(account, rows[0], now.minusSeconds(5));
+                accepted(account, rows[1], now.minusSeconds(4));
+                CountDownLatch start = new CountDownLatch(1);
+                List<Future<Boolean>> results = new ArrayList<>();
+                for (UUID row : rows) {
+                    // Each replica goes for a different row of the same account, as when their reads interleave.
+                    results.add(pool.submit(() -> {
+                        start.await();
+                        return uploads.claim(account, row, now, LEASE);
+                    }));
+                }
+                start.countDown();
+                int won = 0;
+                for (Future<Boolean> result : results) {
+                    won += result.get() ? 1 : 0;
+                }
+                assertThat(won).as("rows of one account claimed at once in round %d", round).isEqualTo(1);
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
     void theSameIdUnderAnotherAccountIsNotFound() {
         UUID id = UUID.randomUUID();
         UUID owner = UUID.randomUUID();

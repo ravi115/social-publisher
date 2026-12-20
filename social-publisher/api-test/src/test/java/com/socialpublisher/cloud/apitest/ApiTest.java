@@ -25,6 +25,12 @@ class ApiTest {
 
     @Karate.Test
     Karate api() {
-        return Karate.run(System.getProperty("features", "classpath:features").split(","));
+        String[] features = System.getProperty("features", "classpath:features").split(",");
+        Karate run = Karate.run(features);
+        // The replica cases (features/replicas) kill and restart containers and take minutes: only when named.
+        if (java.util.Arrays.stream(features).noneMatch(f -> f.contains("replicas"))) {
+            run.tags("~@replicas");
+        }
+        return run;
     }
 }

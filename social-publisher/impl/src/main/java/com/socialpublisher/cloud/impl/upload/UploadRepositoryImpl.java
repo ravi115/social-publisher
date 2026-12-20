@@ -15,7 +15,9 @@ import java.util.UUID;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.json.JsonMapper;
 
 @Repository
@@ -24,9 +26,11 @@ public class UploadRepositoryImpl implements UploadRepository {
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     private final UploadJpaRepository jpa;
+    private final TransactionTemplate tx;
 
-    public UploadRepositoryImpl(UploadJpaRepository jpa) {
+    public UploadRepositoryImpl(UploadJpaRepository jpa, PlatformTransactionManager transactions) {
         this.jpa = jpa;
+        this.tx = new TransactionTemplate(transactions);
     }
 
     @Override
@@ -65,15 +69,31 @@ public class UploadRepositoryImpl implements UploadRepository {
                 break;
             }
             UUID account = e.key.accountId();
-            if (accounts.contains(account) || jpa.existsByKey_AccountIdAndClaimedUntilAfter(account, now)) {
+            if (accounts.contains(account)) {
                 continue;
             }
-            if (jpa.claim(account, e.key.id(), now, now.plus(lease).truncatedTo(ChronoUnit.MICROS)) == 1) {
+            if (claim(account, e.key.id(), now, lease)) {
                 accounts.add(account);
                 jpa.findById(e.key).ifPresent(fresh -> won.add(toDomain(fresh)));
             }
         }
         return won;
+    }
+
+    /**
+     * Claims one row if no other row of its account is held. The account's rows are locked while this is decided,
+     * so two replicas going for two rows of one account cannot both win.
+     */
+    boolean claim(UUID account, UUID id, Instant now, Duration lease) {
+        Boolean won = tx.execute(status -> {
+            for (UploadEntity row : jpa.lockActive(account, DONE)) {
+                if (row.claimedUntil != null && row.claimedUntil.isAfter(now)) {
+                    return false;
+                }
+            }
+            return jpa.claim(account, id, now, now.plus(lease).truncatedTo(ChronoUnit.MICROS)) == 1;
+        });
+        return Boolean.TRUE.equals(won);
     }
 
     @Override

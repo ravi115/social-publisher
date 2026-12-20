@@ -198,6 +198,8 @@ final class MockState {
         final Map<String, Object> headers = new LinkedHashMap<>();
         final Map<String, Object> fields = new LinkedHashMap<>();
         volatile int status;
+        /** When the answer left (a slow answer: when its delay ends); 0 while the call is still open. */
+        volatile long end;
         volatile String fault;
         volatile boolean held;
         volatile CountDownLatch latch;
@@ -225,6 +227,7 @@ final class MockState {
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("seq", seq);
             m.put("at", at);
+            m.put("end", end);
             m.put("platform", platform);
             m.put("call", call);
             m.put("n", n);
@@ -278,15 +281,18 @@ final class MockState {
                         page.setHeader("Content-Type", "text/html");
                         page.setBody(String.valueOf(fault.params.get("html")), io.karatelabs.common.ResourceType.HTML);
                         rec.status = fault.status();
+                        rec.end = System.currentTimeMillis();
                         return page;
                     }
                     HttpResponse r = Http.bad(fault.status(), String.valueOf(fault.params.getOrDefault("message", "injected failure")));
                     rec.status = r.getStatus();
+                    rec.end = System.currentTimeMillis();
                     return r;
                 }
                 case "timeout" -> {
                     state.awaitReset();
                     rec.status = 0;
+                    rec.end = System.currentTimeMillis();
                     return Http.reset();
                 }
                 case "drop" -> {
@@ -295,6 +301,7 @@ final class MockState {
                         return null;
                     }
                     rec.status = 0;
+                    rec.end = System.currentTimeMillis();
                     return Http.reset();
                 }
                 default -> {
@@ -311,19 +318,25 @@ final class MockState {
         HttpResponse after(HttpResponse response) {
             if (dropAfterWork) {
                 rec.status = 0;
+                rec.end = System.currentTimeMillis();
                 return Http.reset();
             }
             rec.status = response.getStatus();
+            long delay = 0;
             if (fault != null) {
                 switch (fault.kind) {
                     case "complete-then-hold" -> state.hold(rec);
-                    case "slow" -> response.setDelay((int) Http.num(fault.params.get("ms"), 1000));
+                    case "slow" -> {
+                        delay = Http.num(fault.params.get("ms"), 1000);
+                        response.setDelay((int) delay);
+                    }
                     // Answers, then the server closes the connection: the client's pooled one is gone for the next call.
                     case "close-after" -> response.setHeader("Connection", "close");
                     default -> {
                     }
                 }
             }
+            rec.end = System.currentTimeMillis() + delay;
             return response;
         }
     }

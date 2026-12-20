@@ -3,10 +3,11 @@
 Every test and its status, so we always know what is done. Statuses: **Pass**, **Fail**, **Pending** (to write or run), **TBD** (needs a decision or something outside our control). Update this file whenever a test is added or its result changes. The cases are described in [test](test.md) and the [LLD](lld.md#unit-tests).
 
 Last full run: 2026-12-19. Unit, mock and database tests and the API suite on H2 (`--no-localstack`) passed; nothing failed.
+Replica run: 2026-12-20, `run.sh postgres --replicas 3` with `FEATURES=classpath:features/replicas`: the 10 replica cases passed.
 
 | Pass | Fail | Pending | TBD | Total |
 |---|---|---|---|---|
-| 397 | 0 | 16 | 12 | 425 |
+| 408 | 0 | 6 | 12 | 426 |
 
 
 ## Mock platform self-tests (JUnit)
@@ -457,16 +458,17 @@ Last full run: 2026-12-19. Unit, mock and database tests and the API suite on H2
 
 | S. No | Test method name | Description | Status |
 |---|---|---|---|
-| 405 | `replicas › 100 uploads at once` | All PUBLISHED, each post seen once | Pending |
-| 406 | `replicas › 1,000 uploads` | All PUBLISHED, exactly once; time reported | Pending |
-| 407 | `replicas › kill during a file send` | Another replica resumes; one video; SHA-256 matches | Pending |
-| 408 | `replicas › kill after Instagram publish (complete-then-hold)` | No second post; PUBLISHED with empty post_id | Pending |
-| 409 | `replicas › kill after LinkedIn publish` | FAILED with the interrupted message; one post | Pending |
-| 410 | `replicas › kill on YouTube's last piece` | Same video; one video | Pending |
-| 411 | `replicas › all replicas stopped, then started` | Every upload carries on | Pending |
-| 412 | `replicas › two uploads for one account` | One step at a time | Pending |
-| 413 | `replicas › kill while holding a row` | Taken only after the hold ends | Pending |
-| 414 | `replicas › a long step on one replica` | Hold extended; no other replica takes the row | Pending |
+| 405 | `replicas › 100 uploads at once` | All PUBLISHED, each post seen once; 70 LinkedIn, 20 Instagram, 10 YouTube; all done in 10.5 s | Pass |
+| 406 | `replicas › 1,000 uploads` | All PUBLISHED, exactly once; 900 LinkedIn on 100 accounts, 60 Instagram, 40 YouTube; accepted in 0.9 s, all done in 39 s | Pass |
+| 407 | `replicas › kill during a file send` | Another replica resumes; one video; SHA-256 matches | Pass |
+| 408 | `replicas › kill after Instagram publish (complete-then-hold)` | No second post; PUBLISHED with empty post_id | Pass |
+| 409 | `replicas › kill after LinkedIn publish` | FAILED with the interrupted message; one post | Pass |
+| 410 | `replicas › kill on YouTube's last piece` | Same video; one video | Pass |
+| 411 | `replicas › all replicas stopped, then started` | Every upload carries on; 6 of 12 done at the stop, the rest 30 s after the start | Pass |
+| 412 | `replicas › two uploads for one account` | One step at a time; the 1,000 case also checks it for every account | Pass |
+| 413 | `replicas › kill while holding a row` | Taken only after the hold ends (6.3 s after the kill, hold 6 s) | Pass |
+| 414 | `replicas › a long step on one replica` | Hold extended; no other replica takes the row; 100 MB sent once, SHA-256 matches | Pass |
+| 426 | `UploadRepositoryImplTest.twoReplicasClaimingTwoRowsOfOneAccountAtOnceTakeOnlyOne` | Found by the 1,000 case: two replicas could each claim a row of one account | Pass |
 
 ## Database variants (same API suite)
 

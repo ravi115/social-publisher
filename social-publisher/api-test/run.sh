@@ -11,7 +11,8 @@
 #
 # Environment: FEATURES (a comma list such as classpath:features/linkedin, default all), SP_IMAGE (default social-publisher:local),
 #              S3_ENDPOINT (the S3 address the replicas use; default http://local-localstack:4566), MOCK_PORT (default 9099),
-#              RUN_ID (a short name for a parallel run: containers sp-qa-<id>-N, database sp_qa_<id>; give each parallel run its own MOCK_PORT and FIRST_PORT).
+#              RUN_ID (a short name for a parallel run: containers sp-qa-<id>-N, database sp_qa_<id>, test files under <id>/ in the bucket;
+#              give each parallel run its own MOCK_PORT and FIRST_PORT).
 #
 # Groups in Docker Desktop (label com.docker.compose.project): resources in local-ai-stack, replicas in social-publisher.
 # Cleanup removes only this run's containers (sp-qa-*, or sp-qa-<RUN_ID>-*) and its database (sp_qa, or sp_qa_<RUN_ID>). The shared resources keep running.
@@ -43,7 +44,7 @@ while [ $# -gt 0 ]; do
     --replicas) [ $# -ge 2 ] || { echo "--replicas needs a number" >&2; exit 2; }; shift; replicas=$1 ;;
     --replicas=*) replicas=${1#--replicas=} ;;
     --no-localstack) use_localstack=0 ;;
-    -h|--help) sed -n '2,17p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,18p' "$0"; exit 0 ;;
     *) echo "unknown argument: $1 (see --help)" >&2; exit 2 ;;
   esac
   shift
@@ -229,12 +230,14 @@ if [ "$use_localstack" = 1 ]; then
     say "making $name ($size bytes) in s3://$BUCKET"
     head -c "$size" /dev/urandom > "$work/$name"
     sum=$(sha256_of "$work/$name")
-    docker cp "$work/$name" "local-localstack:/tmp/$name" >/dev/null
-    aws_in awslocal s3 cp "/tmp/$name" "s3://$BUCKET/$name" --only-show-errors
-    docker exec local-localstack rm -f "/tmp/$name"
+    # Each parallel run has its own keys, so one run never overwrites another's file.
+    key=${RUN_ID:+$RUN_ID/}$name
+    docker cp "$work/$name" "local-localstack:/tmp/$PFX-$name" >/dev/null
+    aws_in awslocal s3 cp "/tmp/$PFX-$name" "s3://$BUCKET/$key" --only-show-errors
+    docker exec local-localstack rm -f "/tmp/$PFX-$name"
     rm -f "$work/$name"
     # Signed for the host the replicas use (local-localstack:4566). Signing needs no network. GET only, like a real pre-signed link.
-    url=$(aws_in sh -c "aws configure set default.s3.signature_version s3v4 && aws --endpoint-url '$S3_ENDPOINT' s3 presign 's3://$BUCKET/$name' --expires-in 86400")
+    url=$(aws_in sh -c "aws configure set default.s3.signature_version s3v4 && aws --endpoint-url '$S3_ENDPOINT' s3 presign 's3://$BUCKET/$key' --expires-in 86400")
     entries="$entries${entries:+,}\"$label\":{\"name\":\"$name\",\"size\":$size,\"sha256\":\"$sum\",\"url\":\"$url\"}"
   done
   printf '{"localstack":true,"s3_endpoint":"%s","bucket":"%s","files":{%s}}\n' "$S3_ENDPOINT" "$BUCKET" "$entries" > "$files_json"
