@@ -83,6 +83,15 @@ The selector in the header sets **System**, **Light** or **Dark**. It is saved i
 
 **Navigation (sidebar).** Home, Upload, Uploads, Accounts, Admin, Developers. The theme selector (System, Light, Dark) stays in the header.
 
+### Buttons and colour rules
+- **Every button is coloured**, in both themes. None is plain text or a bare link: an action is a button (for example **All uploads**, **Track it**).
+- Colour says the kind of action: **purple** is the main action of a view (Upload); **cyan** and **green** are ordinary actions; **red** is destructive (disconnect, delete); **orange** is a small secondary action inside text or a banner.
+- **Neighbouring buttons never share a colour.** The ordinary buttons in a group alternate cyan and green, so a purple Upload, a green Posts and a cyan All uploads sit side by side.
+- A choice of view inside a card header (platform tabs, post-type tabs) is a tab, not a button: it is translucent on the header and the selected one is lit.
+- A filter with a handful of fixed values that is used often is a tab (platform); one with many values is a dropdown (account, status, type).
+- An icon must not suggest activity that is not there: the **Ongoing** heading uses a static icon, never a spinner. Only a real running step pulses.
+- Sign-in notes follow the expiry wording rule in [section 4](#4-connect-apps-connected-accounts).
+
 ### Home (after the API key)
 The first screen is organised **per connection**: one card for each connected account, so you see at once what each one is doing.
 
@@ -93,7 +102,7 @@ The first screen is organised **per connection**: one card for each connected ac
 | In the card, **Ongoing**: each unfinished upload with its type, its steps drawn as a line (`ACCEPTED`, `PROCESSING`, `PUBLISHING`) and the time | `GET /api/accounts/{id}/uploads?status=ACCEPTED`, `PROCESSING`, `PUBLISHING` | See what is running; refreshes every 5 seconds while something is unfinished |
 | In the card, **Published**: the latest posts, each with a link that opens the post on the platform, and a thumbnail where there is one | `GET /api/accounts/{id}/uploads?status=PUBLISHED&size=5` (`permalink`) | Go straight to the post |
 | In the card, **Failed**: the latest, with the reason in one line | `GET /api/accounts/{id}/uploads?status=FAILED&size=5` | Know what needs a second try |
-| **Upload** and **Posts** buttons on the card | none | Quick start for that account |
+| **Upload**, **Posts** and **All uploads** buttons on the card | none | Quick start for that account; All uploads opens the Uploads page for this account |
 
 **Thumbnails.** The uploads list holds no picture, so a thumbnail is read from the platform's own list and matched by `post_id`. It is read when the card comes into view and kept in the browser for 5 minutes, not on every refresh, to spare the platform's limits:
 
@@ -116,7 +125,7 @@ A post with no thumbnail, or one published without a `post_id`, shows the logo t
 The form shows the platform's own limits as hints (for example the caption length). Errors from `400` are shown on the field they name.
 
 ### Uploads
-A table with the platform logo, type, status badge, `post_id` link and time, filters for status, platform and type, and paging (`GET /api/accounts/{id}/uploads`).
+**Platform tabs** at the top of the card: All, YouTube, Instagram, LinkedIn. A tab shows only that platform, and the Account list then holds only that platform's accounts. Below them a table with the platform logo, type, status badge, `post_id` link and time, dropdown filters for account, status and type, and paging (`GET /api/accounts/{id}/uploads`).
 
 | Click | Backend | Why |
 |---|---|---|

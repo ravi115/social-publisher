@@ -43,6 +43,11 @@ button.danger.solid {
   color: var(--on-color);
   box-shadow: 0 4px 12px -4px rgb(198 40 40 / 0.7);
 }
+/* Neighbouring buttons never share a colour: the plain ones in a group alternate cyan and green. */
+:is(.ac-foot, .actions, .row-actions) > button:not([class]):nth-child(even) {
+  background: linear-gradient(135deg, var(--green), var(--green-2));
+  box-shadow: 0 4px 12px -4px rgb(46 125 50 / 0.7);
+}
 button.quiet,
 button.link {
   background: linear-gradient(135deg, var(--orange), var(--orange-2));
