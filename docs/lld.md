@@ -1063,7 +1063,7 @@ Done by each platform's `RequestValidator` before the row is saved. Only what we
 | LinkedIn | `texts`: `commentary`. `images`: `images` 1 to 20, each with `image_url`. `videos`: `video_url`. `documents`: `document_url` and `title`. `articles`: `article.source`. `polls`: `poll`. `reshares`: `reshareContext.parent`. Every link HTTPS |
 
 ### Retry
-`RetryPolicy` holds the delays (10 s, 30 s, 90 s, 4.5 min, 13.5 min). A step that throws a retryable error (timeout, connection failure, platform `5xx`, not LinkedIn's publish call) leaves the status as it was, sets `attempts + 1` and `next_run_at` = now + the delay. A step that succeeds sets `attempts` to `0`. The sixth failure, or any non-retryable error, is `FAILED`.
+`RetryPolicy` holds the delays (10 s, 30 s, 90 s, 4.5 min, 13.5 min; `app.uploads.retry-delays`, set to 1 s each in the `qa` profile only). A step that throws a retryable error (timeout, connection failure, platform `5xx`, not LinkedIn's publish call) leaves the status as it was, sets `attempts + 1` and `next_run_at` = now + the delay. A step that succeeds sets `attempts` to `0`. The sixth failure, or any non-retryable error, is `FAILED`.
 
 ### Logging and secrets
 - One line per step at `INFO`: upload ID, platform, status, step, attempt, milliseconds. Never a token, an upload address, a part URL, or the query string of a file link (a signed link is a secret).

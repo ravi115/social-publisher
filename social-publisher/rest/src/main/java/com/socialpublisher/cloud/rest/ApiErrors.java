@@ -68,6 +68,18 @@ public class ApiErrors extends ResponseEntityExceptionHandler {
         return problem;
     }
 
+    /** A limit on a query parameter (the generated interface is validated by method): say which one, as 400. */
+    @ExceptionHandler(jakarta.validation.ConstraintViolationException.class)
+    ProblemDetail invalidParameter(jakarta.validation.ConstraintViolationException e) {
+        String detail = e.getConstraintViolations().stream()
+                .map(v -> {
+                    String path = v.getPropertyPath().toString();
+                    return "'" + path.substring(path.lastIndexOf('.') + 1) + "' " + v.getMessage();
+                })
+                .sorted().distinct().collect(java.util.stream.Collectors.joining("; "));
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, detail);
+    }
+
     @ExceptionHandler(Exception.class)
     ProblemDetail unexpected(Exception e) {
         log.error("Unexpected error", e);
