@@ -223,6 +223,7 @@ The mock also serves files at `/files/...` in four modes for the cases LocalStac
 | Get, change and delete (YouTube, LinkedIn); get (Instagram) | Right call and token; no upload row created |
 
 ### Very large files
+`INSTAGRAM_MAX_MB` raises the reel limit the mock enforces (default 300, so a bigger file is the over-limit case); Instagram reads the link itself, so only the mock and the docs know the limit.
 `FEATURES=classpath:features/big BIG_FILE=<file> CHUNK_MB=32 TRANSFER_TIMEOUT_SECONDS=60 api-test/run.sh postgres`; without `BIG_FILE` these cases are skipped.
 
 On 2026-12-20 a 2.6 GB file passed all 18 cases in 20.5 minutes at about 30 MB/s: one step per `poll-seconds` (1 s in `qa`) sets the speed, not the network.

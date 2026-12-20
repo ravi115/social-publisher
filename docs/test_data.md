@@ -3,7 +3,7 @@
 Every test and its status, so we always know what is done. Statuses: **Pass**, **Fail**, **Pending** (to write or run), **TBD** (needs a decision or something outside our control). Update this file whenever a test is added or its result changes. The cases are described in [test](test.md) and the [LLD](lld.md#unit-tests).
 
 Last full run: 2026-12-20, on the final image: unit, mock and database tests; the API suite on H2 with LocalStack, on PostgreSQL and on MySQL; the 10 replica cases on 3 replicas. Nothing failed.
-Very large file: a 2.6 GB file through YouTube, LinkedIn and Instagram, 18 cases, 2026-12-20 (`BIG_FILE=… FEATURES=classpath:features/big`, see [test](test.md)).
+Very large file: a 2.6 GB file through YouTube, LinkedIn and Instagram, 18 cases, 2026-12-20 (`BIG_FILE=… FEATURES=classpath:features/big`, see [test](test.md)). Instagram again with the 2.6 GB file and `INSTAGRAM_MAX_MB=4096`: 6 of 6 pass, the mock read all 2,612,603,800 bytes with the same SHA-256, one container, one post.
 
 | Pass | Fail | Pending | TBD | Total |
 |---|---|---|---|---|

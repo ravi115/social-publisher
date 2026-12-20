@@ -1,13 +1,14 @@
 Feature: a very large reel to Instagram: Instagram reads the link itself, we only wait for its container
 
   # We send Instagram the link, never the bytes (docs/api.md); the mock, like Instagram, downloads it (fault kind fetch) and
-  # records its size and SHA-256. The reel limit we honour is 300 MB (knowledgebase/curl/instagram.md, "File limits"), so the
-  # file under it is the big file when it fits, else the 100 MB test file; a bigger big file is the over-limit case.
+  # records its size and SHA-256. The reel limit is 300 MB (knowledgebase/curl/instagram.md, "File limits") unless INSTAGRAM_MAX_MB
+  # raises it; the big file is sent when it fits, else the 100 MB test file, and a bigger big file is the over-limit case.
 
   Background:
     * if (!testFiles.files || !testFiles.files.big) karate.abort()
     * def big = testFiles.files.big
-    * def limit = 314572800
+    * def maxMb = java.lang.System.getenv('INSTAGRAM_MAX_MB')
+    * def limit = (maxMb ? parseInt(maxMb) : 300) * 1048576
     * def fits = big.size <= limit ? big : testFiles.files['100mb']
     * def connect = testFiles.host_endpoint.replace('http://', '')
     * def C = call read('classpath:features/big/checks.js')

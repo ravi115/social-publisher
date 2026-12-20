@@ -186,12 +186,12 @@ function Table({ accounts, initial, onUnauthorized, go }: { accounts: Account[];
                           <span>{PLATFORMS[upload.platform].name}</span>
                         </button>
                       </td>
-                      {all && <td>{row.account.display_name}</td>}
-                      <td>{POST_TYPE_NAMES[upload.post_type]}</td>
-                      <td>
+                      {all && <td data-label="Account">{row.account.display_name}</td>}
+                      <td data-label="Type">{POST_TYPE_NAMES[upload.post_type]}</td>
+                      <td data-label="Status">
                         <StatusBadge status={upload.status} />
                       </td>
-                      <td>
+                      <td data-label="Post">
                         {link ? (
                           <a href={link} target="_blank" rel="noreferrer">
                             {upload.post_id ?? 'Open'} <FiExternalLink aria-hidden="true" />
@@ -202,7 +202,7 @@ function Table({ accounts, initial, onUnauthorized, go }: { accounts: Account[];
                           <span className="muted">–</span>
                         )}
                       </td>
-                      <td>
+                      <td data-label="When">
                         <time dateTime={upload.created_at}>{timeAgo(upload.created_at)}</time>
                       </td>
                     </tr>

@@ -14,6 +14,7 @@
 #              RUN_ID (a short name for a parallel run: containers sp-qa-<id>-N, database sp_qa_<id>, test files under <id>/ in the bucket;
 #              give each parallel run its own MOCK_PORT and FIRST_PORT),
 #              BIG_FILE (a path: that file is streamed to the bucket as the test file "big" and removed after; needs LocalStack),
+#              INSTAGRAM_MAX_MB (the reel size limit the mock enforces; default 300),
 #              CHUNK_MB (the replicas' app.uploads.chunk-mb; default the qa profile's 1),
 #              TRANSFER_TIMEOUT_SECONDS (the replicas' app.uploads.transfer-timeout-seconds; default 1200).
 #
@@ -47,7 +48,7 @@ while [ $# -gt 0 ]; do
     --replicas) [ $# -ge 2 ] || { echo "--replicas needs a number" >&2; exit 2; }; shift; replicas=$1 ;;
     --replicas=*) replicas=${1#--replicas=} ;;
     --no-localstack) use_localstack=0 ;;
-    -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,21p' "$0"; exit 0 ;;
     *) echo "unknown argument: $1 (see --help)" >&2; exit 2 ;;
   esac
   shift
