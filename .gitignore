@@ -40,3 +40,4 @@ out/
 .env.*
 data/
 __pycache__/
+.claude/worktrees/
