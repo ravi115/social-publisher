@@ -2,7 +2,8 @@
 Feature: wait until an upload is finished
 
   Scenario:
-    * configure retry = { count: 120, interval: 500 }
+    * def waitCount = karate.get('waitCount', 120)
+    * configure retry = { count: '#(waitCount)', interval: 500 }
     Given url baseUrl
     And path 'api', 'accounts', accountId, 'uploads', uploadId
     And headers auth

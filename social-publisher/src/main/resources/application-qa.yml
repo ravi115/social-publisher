@@ -12,6 +12,8 @@ app:
     require-https: false
     # Small pieces, so a few MB test file crosses several steps.
     chunk-mb: 1
+    # The real delays are 10 s, 30 s, 90 s, 4.5 min, 13.5 min.
+    retry-delays: 1s,1s,1s,1s,1s
 logging:
   level:
     com.socialpublisher: DEBUG

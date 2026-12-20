@@ -2,6 +2,7 @@ package com.socialpublisher.cloud.impl.upload;
 
 import com.socialpublisher.cloud.api.Account;
 import com.socialpublisher.cloud.api.AccountStatus;
+import com.socialpublisher.cloud.api.ConflictException;
 import com.socialpublisher.cloud.api.InvalidRequestException;
 import com.socialpublisher.cloud.api.NotFoundException;
 import com.socialpublisher.cloud.api.PlatformRegistration;
@@ -50,15 +51,15 @@ public class UploadServiceImpl implements UploadService {
     public Upload accept(UUID accountId, PlatformType platform, PostType type, JsonNode request) {
         Account account = accounts.findById(accountId).orElseThrow(() -> new NotFoundException("Account not found"));
         if (account.platform() != platform) {
-            throw new NotFoundException("Account not found");
+            throw new InvalidRequestException("This account is not a " + platform + " account");
         }
         if (account.status() != AccountStatus.CONNECTED) {
-            throw new InvalidRequestException("The sign-in of this account has expired. Reconnect it to publish");
+            throw new ConflictException("The sign-in of this account has expired. Reconnect it to publish");
         }
         PlatformRegistration registration = platforms.findByPlatform(platform)
                 .orElseThrow(() -> new PlatformUnavailableException("This platform is not registered"));
         if (!registration.enabled()) {
-            throw new PlatformUnavailableException("This platform is disabled");
+            throw new PlatformUnavailableException(registration.statusMessage());
         }
         if (request == null || !request.isObject()) {
             throw new InvalidRequestException("The request body must be a JSON object");

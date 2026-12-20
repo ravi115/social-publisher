@@ -26,7 +26,7 @@ final class MockState {
                     "upload_thumbnail", "upload_captions", "finalize_video", "video_status", "asset_status", "post_create",
                     "post_get", "post_update", "post_delete"),
             "files", Set.of("file_get", "file_head"));
-    static final Set<String> KINDS = Set.of("fail", "timeout", "drop", "complete-then-hold", "slow", "container", "processing");
+    static final Set<String> KINDS = Set.of("fail", "timeout", "drop", "complete-then-hold", "slow", "close-after", "container", "processing");
     static final long WAIT_MS = TimeUnit.MINUTES.toMillis(30);
 
     private final Object lock = new Object();
@@ -271,6 +271,15 @@ final class MockState {
             }
             switch (fault.kind) {
                 case "fail" -> {
+                    if (fault.params.get("html") != null) {
+                        // A proxy or gateway page instead of the platform's JSON.
+                        HttpResponse page = new HttpResponse();
+                        page.setStatus(fault.status());
+                        page.setHeader("Content-Type", "text/html");
+                        page.setBody(String.valueOf(fault.params.get("html")), io.karatelabs.common.ResourceType.HTML);
+                        rec.status = fault.status();
+                        return page;
+                    }
                     HttpResponse r = Http.bad(fault.status(), String.valueOf(fault.params.getOrDefault("message", "injected failure")));
                     rec.status = r.getStatus();
                     return r;
@@ -309,6 +318,8 @@ final class MockState {
                 switch (fault.kind) {
                     case "complete-then-hold" -> state.hold(rec);
                     case "slow" -> response.setDelay((int) Http.num(fault.params.get("ms"), 1000));
+                    // Answers, then the server closes the connection: the client's pooled one is gone for the next call.
+                    case "close-after" -> response.setHeader("Connection", "close");
                     default -> {
                     }
                 }
