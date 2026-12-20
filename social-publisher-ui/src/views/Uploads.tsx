@@ -94,6 +94,12 @@ function Table({ accounts, initial, onUnauthorized, go }: { accounts: Account[];
     change()
     setPage(0)
   }
+  const choosePlatform = (next: Platform | '') =>
+    filter(() => {
+      setPlatform(next)
+      // An account of another platform no longer fits: go back to every account of this one.
+      if (next && accounts.find((a) => a.id === account)?.platform !== next) setAccount('all')
+    })
   const all = account === 'all'
   const beyond = all && (page + 1) * SIZE > MAX
 
@@ -104,6 +110,13 @@ function Table({ accounts, initial, onUnauthorized, go }: { accounts: Account[];
           <h2>Uploads</h2>
           <p>Newest first. Select a row for its steps and details.</p>
         </div>
+        <div className="tabs" role="tablist" aria-label="Platform">
+          {(['', ...PLATFORM_LIST] as const).map((p) => (
+            <button key={p || 'all'} type="button" role="tab" aria-selected={platform === p} onClick={() => choosePlatform(p)}>
+              {p ? PLATFORMS[p].name : 'All'}
+            </button>
+          ))}
+        </div>
       </div>
       <div className="card-body">
         <div className="filters">
@@ -111,7 +124,7 @@ function Table({ accounts, initial, onUnauthorized, go }: { accounts: Account[];
             <label htmlFor="f-account">Account</label>
             <select id="f-account" value={account} onChange={(e) => filter(() => setAccount(e.target.value))}>
               <option value="all">All accounts</option>
-              {accounts.map((a) => (
+              {accounts.filter((a) => !platform || a.platform === platform).map((a) => (
                 <option key={a.id} value={a.id}>
                   {a.display_name} ({PLATFORMS[a.platform].name})
                 </option>
@@ -125,17 +138,6 @@ function Table({ accounts, initial, onUnauthorized, go }: { accounts: Account[];
               {STATUSES.map((s) => (
                 <option key={s} value={s}>
                   {s.charAt(0) + s.slice(1).toLowerCase()}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label htmlFor="f-platform">Platform</label>
-            <select id="f-platform" value={platform} onChange={(e) => filter(() => setPlatform(e.target.value as Platform | ''))}>
-              <option value="">Any</option>
-              {PLATFORM_LIST.map((p) => (
-                <option key={p} value={p}>
-                  {PLATFORMS[p].name}
                 </option>
               ))}
             </select>

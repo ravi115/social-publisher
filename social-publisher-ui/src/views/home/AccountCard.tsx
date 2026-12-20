@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { FiAlertTriangle, FiCheckCircle, FiExternalLink, FiLoader } from 'react-icons/fi'
+import { FiAlertTriangle, FiCheckCircle, FiExternalLink, FiUploadCloud } from 'react-icons/fi'
 import { api, type Account, type Upload } from '../../api'
 import { PlatformLogo } from '../../components/PlatformLogo'
 import { PostThumb } from '../../components/PostThumb'
@@ -118,7 +118,7 @@ export function AccountCard({
 
       <section aria-label="Ongoing">
         <h3>
-          <FiLoader aria-hidden="true" /> Ongoing
+          <FiUploadCloud aria-hidden="true" /> Ongoing
           {running > 0 && <span className="count">{running}</span>}
         </h3>
         {ongoing === undefined ? (
@@ -199,7 +199,7 @@ export function AccountCard({
         <button type="button" onClick={() => go('accounts', account.id)}>
           Posts
         </button>
-        <button type="button" className="quiet" onClick={() => go('uploads', account.id)}>
+        <button type="button" onClick={() => go('uploads', account.id)}>
           All uploads
         </button>
       </footer>

@@ -102,7 +102,7 @@ export function Upload({ onUnauthorized, go, accountId }: { onUnauthorized: () =
               <span>
                 Accepted. The upload runs in the background (id <code>{accepted}</code>).
               </span>
-              <button type="button" className="quiet" onClick={() => go('uploads', account.id)}>
+              <button type="button" onClick={() => go('uploads', account.id)}>
                 Track it
               </button>
             </div>
