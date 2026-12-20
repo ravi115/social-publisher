@@ -43,7 +43,7 @@ class HttpClientConfigTest {
     }
 
     private static UploadProperties uploads(int transferSeconds) {
-        return new UploadProperties(null, null, null, null, null, transferSeconds, null);
+        return new UploadProperties(null, null, null, null, null, transferSeconds, null, null);
     }
 
     private static Object field(Object target, String name) throws Exception {

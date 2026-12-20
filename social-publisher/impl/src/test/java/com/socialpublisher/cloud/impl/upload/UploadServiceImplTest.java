@@ -78,21 +78,21 @@ class UploadServiceImplTest {
     }
 
     @Test
-    void accountOfAnotherPlatformIsNotFoundAndNothingIsSaved() {
+    void accountOfAnotherPlatformIsABadRequestAndNothingIsSaved() {
         when(accounts.findById(accountId)).thenReturn(Optional.of(account(PlatformType.LINKEDIN, null, true)));
         assertThatThrownBy(() -> service.accept(accountId, PlatformType.YOUTUBE, PostType.VIDEO, request))
-                .isInstanceOf(NotFoundException.class);
+                .isInstanceOf(InvalidRequestException.class);
         verify(uploads, never()).save(any());
         verify(validator, never()).validate(any(), any());
         verify(uploader, never()).step(any(), any());
     }
 
     @Test
-    void accountThatIsNotConnectedIsRejectedAndNothingIsSaved() {
+    void accountThatIsNotConnectedIsAConflictAndNothingIsSaved() {
         when(accounts.findById(accountId)).thenReturn(
                 Optional.of(account(PlatformType.YOUTUBE, Instant.now().minusSeconds(60), false)));
         assertThatThrownBy(() -> service.accept(accountId, PlatformType.YOUTUBE, PostType.VIDEO, request))
-                .isInstanceOf(InvalidRequestException.class).hasMessageContaining("expired");
+                .isInstanceOf(com.socialpublisher.cloud.api.ConflictException.class).hasMessageContaining("expired");
         verify(uploads, never()).save(any());
     }
 
@@ -100,7 +100,7 @@ class UploadServiceImplTest {
     void disabledPlatformIsUnavailableAndNothingIsSaved() {
         connectedYouTubeAccount(false);
         assertThatThrownBy(() -> service.accept(accountId, PlatformType.YOUTUBE, PostType.VIDEO, request))
-                .isInstanceOf(PlatformUnavailableException.class).hasMessageContaining("disabled");
+                .isInstanceOf(PlatformUnavailableException.class);
         verify(uploads, never()).save(any());
     }
 

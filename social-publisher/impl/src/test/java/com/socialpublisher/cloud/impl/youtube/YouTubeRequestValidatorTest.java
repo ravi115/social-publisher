@@ -16,7 +16,7 @@ import tools.jackson.databind.json.JsonMapper;
 class YouTubeRequestValidatorTest {
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private final YouTubeRequestValidator validator = new YouTubeRequestValidator(
-            new RequestFields(new UploadProperties(null, null, null, null, null, null, true)));
+            new RequestFields(new UploadProperties(null, null, null, null, null, null, true, null)));
 
     private static JsonNode json(String text) {
         return JSON.readTree(text);

@@ -15,7 +15,7 @@ class RequestFieldsTest {
     private final RequestFields strict = fields(true);
 
     private static RequestFields fields(boolean httpsOnly) {
-        return new RequestFields(new UploadProperties(null, null, null, null, null, null, httpsOnly));
+        return new RequestFields(new UploadProperties(null, null, null, null, null, null, httpsOnly, null));
     }
 
     private static JsonNode json(String text) {

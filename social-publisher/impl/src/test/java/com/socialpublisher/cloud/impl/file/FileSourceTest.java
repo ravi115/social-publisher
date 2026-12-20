@@ -99,7 +99,7 @@ class FileSourceTest {
         base = "http://127.0.0.1:" + server.getAddress().getPort();
         // The same settings as the shared pool: no redirects, no automatic retries.
         http = HttpClients.custom().disableRedirectHandling().disableAutomaticRetries().build();
-        source = new FileSource(http, new UploadProperties(null, null, null, null, null, 30, null));
+        source = new FileSource(http, new UploadProperties(null, null, null, null, null, 30, null, null));
     }
 
     @AfterEach

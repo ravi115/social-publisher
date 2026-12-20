@@ -18,7 +18,7 @@ import tools.jackson.databind.json.JsonMapper;
 class InstagramRequestValidatorTest {
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private final InstagramRequestValidator validator = new InstagramRequestValidator(
-            new RequestFields(new UploadProperties(null, null, null, null, null, null, true)));
+            new RequestFields(new UploadProperties(null, null, null, null, null, null, true, null)));
 
     private static JsonNode json(String text) {
         return JSON.readTree(text);

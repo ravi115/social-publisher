@@ -49,7 +49,7 @@ class InstagramUploaderTest {
     private final TokenSet tokens = new TokenSet("tok", null, Instant.now(), null, List.of());
     private final UploadContext context = new UploadContext(account, registration, tokens);
     private final InstagramUploader uploader = new InstagramUploader(data, clients, new UploadProperties(null, 10,
-            null, null, null, null, null));
+            null, null, null, null, null, null));
 
     InstagramUploaderTest() {
         when(clients.instagram(registration)).thenReturn(client);

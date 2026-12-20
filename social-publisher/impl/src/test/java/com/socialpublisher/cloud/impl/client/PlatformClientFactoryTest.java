@@ -26,7 +26,7 @@ class PlatformClientFactoryTest {
             Map.of(PlatformType.YOUTUBE, urls, PlatformType.LINKEDIN, urls, PlatformType.INSTAGRAM, urls));
     private final PlatformClientFactory factory = new PlatformClientFactory(properties, pool,
             new HttpProperties(null, null, null, null, null, null, null),
-            new UploadProperties(null, null, null, null, null, null, null));
+            new UploadProperties(null, null, null, null, null, null, null, null));
 
     @AfterEach
     void closePool() throws IOException {

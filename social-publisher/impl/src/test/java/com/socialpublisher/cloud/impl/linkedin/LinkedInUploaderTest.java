@@ -68,7 +68,7 @@ class LinkedInUploaderTest {
     private final TokenSet tokens = new TokenSet("tok", "r", Instant.now(), null, List.of());
     private final UploadContext context = new UploadContext(account, registration, tokens);
     private final LinkedInUploader uploader = new LinkedInUploader(data, clients, files,
-            new UploadProperties(null, 10, null, null, 0, null, null));
+            new UploadProperties(null, 10, null, null, 0, null, null, null));
     /** What the repository holds, so a step sees what the one before it saved. */
     private final Map<UUID, LinkedInUploadData> table = new HashMap<>();
 

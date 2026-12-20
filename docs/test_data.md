@@ -1,191 +1,495 @@
 # Test data
 
-Every test and its status, so we always know what is done. Statuses: **Pass**, **Fail**, **Pending** (to write or run), **TBD** (needs a decision or something outside our control). Update this file whenever a test is added or its result changes. The cases themselves are described in [test](test.md) and the [LLD](lld.md#unit-tests).
+Every test and its status, so we always know what is done. Statuses: **Pass**, **Fail**, **Pending** (to write or run), **TBD** (needs a decision or something outside our control). Update this file whenever a test is added or its result changes. The cases are described in [test](test.md) and the [LLD](lld.md#unit-tests).
 
-Last full run: 2026-12-19. Unit and mock tests and the API suite on H2 passed; nothing failed.
+Last full run: 2026-12-19. Unit, mock and database tests and the API suite on H2 (`--no-localstack`) passed; nothing failed.
 
 | Pass | Fail | Pending | TBD | Total |
 |---|---|---|---|---|
-| 80 | 0 | 47 | 4 | 131 |
+| 397 | 0 | 16 | 12 | 425 |
 
-
-## Unit tests (JUnit)
-
-| S. No | Test method name | Description | Status |
-|---|---|---|---|
-| 1 | `AuthFilterTest.wrongOrMissingKeyNeverReachesTheChain` | Wrong or missing key: 401 body, chain not called | Pass |
-| 2 | `AuthFilterTest.rightKeyAndOpenPathsPass` | Right key and paths outside /api pass | Pass |
-| 3 | `DomainTest.platformNamesIgnoreCaseAndUnknownOnesAreRejected` | Platform name any case; unknown rejected | Pass |
-| 4 | `DomainTest.accountExpiresOnlyWhenItCannotBeRenewed` | EXPIRED only when expired with no refresh token | Pass |
-| 5 | `TokenCipherTest.roundTripsAndUsesAFreshIv` | Decrypts what it encrypted; fresh IV each time | Pass |
-| 6 | `TokenCipherTest.rejectsTamperedText` | Altered text fails | Pass |
-| 7 | `PlatformServiceImplTest.missingKeyIsRejected` | Registration with a missing app_config key | Pass |
-| 8 | `PlatformServiceImplTest.duplicateIsRejected` | Registering twice | Pass |
-| 9 | `PlatformServiceImplTest.secretIsNeverReturned` | client_secret never in a response | Pass |
-| 10 | `PlatformServiceImplTest.enableClearsTheMessageAndDisableSetsADefault` | Enable/disable message rules | Pass |
-| 11 | `PlatformServiceImplTest.deleteIsRefusedWhileAccountsExist` | Delete platform with accounts | Pass |
-| 12 | `SignInServiceImplTest.connects` | Successful sign-in saves the account | Pass |
-| 13 | `SignInServiceImplTest.refusesWithoutSavingAnything` | Failed sign-in saves nothing | Pass |
-| 14 | `PlatformClientTest.authorizationUrlIsEncoded` | Authorization URL built and encoded | Pass |
-| 15 | `PlatformClientTest.linkedInTokenAndAccount` | LinkedIn token and account calls | Pass |
-| 16 | `PlatformClientTest.instagramListsTheAssignedAccountsAndReadsJsonSentAsTextJavascript` | Instagram accounts; JSON sent as text/javascript | Pass |
-| 17 | `PlatformClientTest.platformErrorBecomesPlatformCallException` | Platform error to PlatformCallException | Pass |
-| 18 | `ApplicationStartsTest.appConfigIsEncryptedInTheTableAndReadsBack` | App starts; app_config encrypted in the table | Pass |
 
 ## Mock platform self-tests (JUnit)
 
 | S. No | Test method name | Description | Status |
 |---|---|---|---|
-| 19 | `MockPlatformTest.signInScenariosStillWork` | Mock sign-in flows | Pass |
-| 20 | `MockPlatformTest.instagramHappyPathWithContainerProgressAndOnePublish` | Instagram container progress, one publish | Pass |
-| 21 | `MockPlatformTest.instagramContainerErrorAndExpiredNeverPublish` | Container ERROR/EXPIRED never publishes | Pass |
-| 22 | `MockPlatformTest.instagramCarouselAndValidation` | Carousel and mock validation | Pass |
-| 23 | `MockPlatformTest.instagramListsMediaPageByPage` | Instagram media paging | Pass |
-| 24 | `MockPlatformTest.youtubeResumableUploadWithResumeAndCompletedAnswerRepeated` | YouTube resume; finished upload answered again | Pass |
-| 25 | `MockPlatformTest.youtubeStartRefusesWhatWeMustRemove` | YouTube start refuses fields we must strip | Pass |
-| 26 | `MockPlatformTest.youtubeProcessingThumbnailListUpdateDelete` | YouTube processing, cover, list, update, delete | Pass |
-| 27 | `MockPlatformTest.youtubeProcessingFailedShowsReason` | YouTube processing failure reason | Pass |
-| 28 | `MockPlatformTest.youtubeDropKeepsHalfThenResumes` | Dropped connection keeps half, then resumes | Pass |
-| 29 | `MockPlatformTest.linkedinImagePostGetChangeDelete` | LinkedIn image post, get, change, delete | Pass |
-| 30 | `MockPlatformTest.linkedinVideoPartsEtagsFinalizeProcessingAndPost` | LinkedIn video parts, ETags, finalize, post | Pass |
-| 31 | `MockPlatformTest.linkedinProcessingFailed` | LinkedIn processing failure | Pass |
-| 32 | `MockPlatformTest.failFaultHitsTheNthCallOnlyAndTimesRepeats` | Fault: fail on the Nth call | Pass |
-| 33 | `MockPlatformTest.timeoutNeverAnswersUntilReset` | Fault: timeout | Pass |
-| 34 | `MockPlatformTest.dropClosesTheConnectionAfterReadingTheRequest` | Fault: drop | Pass |
-| 35 | `MockPlatformTest.completeThenHoldDoesTheWorkThenWaitsForRelease` | Fault: complete then hold | Pass |
-| 36 | `MockPlatformTest.slowAnswersAfterTheDelayWithTheWorkDone` | Fault: slow | Pass |
-| 37 | `MockPlatformTest.youtubeCompleteThenHoldOnTheLastPieceMakesTheVideoOnce` | YouTube last piece held: one video | Pass |
-| 38 | `MockPlatformTest.fileHostModes` | File host modes | Pass |
-| 39 | `MockPlatformTest.aLargeUploadIsCountedAndHashed` | Large upload counted and hashed | Pass |
-| 40 | `MockPlatformTest.resetClearsEverythingAndReleasesHolds` | Reset clears state and holds | Pass |
+| 1 | `ControlFeatureTest.[1:7] a fault, a call, the call log, and bytes received` |  | Pass |
+| 2 | `MockPlatformTest.dropClosesTheConnectionAfterReadingTheRequest` |  | Pass |
+| 3 | `MockPlatformTest.timeoutNeverAnswersUntilReset` |  | Pass |
+| 4 | `MockPlatformTest.youtubeDropKeepsHalfThenResumes` |  | Pass |
+| 5 | `MockPlatformTest.fileHostModes` |  | Pass |
+| 6 | `MockPlatformTest.instagramListsMediaPageByPage` |  | Pass |
+| 7 | `MockPlatformTest.linkedinVideoPartsEtagsFinalizeProcessingAndPost` |  | Pass |
+| 8 | `MockPlatformTest.youtubeResumableUploadWithResumeAndCompletedAnswerRepeated` |  | Pass |
+| 9 | `MockPlatformTest.youtubeCompleteThenHoldOnTheLastPieceMakesTheVideoOnce` |  | Pass |
+| 10 | `MockPlatformTest.completeThenHoldDoesTheWorkThenWaitsForRelease` |  | Pass |
+| 11 | `MockPlatformTest.aLargeUploadIsCountedAndHashed` |  | Pass |
+| 12 | `MockPlatformTest.youtubeStartRefusesWhatWeMustRemove` |  | Pass |
+| 13 | `MockPlatformTest.instagramHappyPathWithContainerProgressAndOnePublish` |  | Pass |
+| 14 | `MockPlatformTest.youtubeProcessingFailedShowsReason` |  | Pass |
+| 15 | `MockPlatformTest.instagramContainerErrorAndExpiredNeverPublish` |  | Pass |
+| 16 | `MockPlatformTest.signInScenariosStillWork` |  | Pass |
+| 17 | `MockPlatformTest.instagramCarouselAndValidation` |  | Pass |
+| 18 | `MockPlatformTest.youtubeProcessingThumbnailListUpdateDelete` |  | Pass |
+| 19 | `MockPlatformTest.resetClearsEverythingAndReleasesHolds` |  | Pass |
+| 20 | `MockPlatformTest.slowAnswersAfterTheDelayWithTheWorkDone` |  | Pass |
+| 21 | `MockPlatformTest.failFaultHitsTheNthCallOnlyAndTimesRepeats` |  | Pass |
+| 22 | `MockPlatformTest.linkedinProcessingFailed` |  | Pass |
+| 23 | `MockPlatformTest.linkedinImagePostGetChangeDelete` |  | Pass |
 
 ## API tests (Karate, real image, H2)
 
 | S. No | Test method name | Description | Status |
 |---|---|---|---|
-| 41 | `authorization › <method> <path> needs the right key` | Every /api endpoint without or with a wrong key: 401 (outline, 16 rows) | Pass |
-| 42 | `authorization › <path> is open` | Swagger, spec and health open without a key | Pass |
-| 43 | `connect › start a sign-in` | Connect returns the authorization URL | Pass |
-| 44 | `platform › register <name>` | Register each platform: 201, callback_url, no secret | Pass |
-| 45 | `platform › unknown platform` | Unknown platform name: 400 | Pass |
-| 46 | `platform › <platform> without <key>` | Each required key left out: 400 | Pass |
-| 47 | `platform › LinkedIn without the header <key>` | LinkedIn required header settings | Pass |
-| 48 | `platform › life of a registration` | List, get, update, disable, enable, delete, 404s, 409 | Pass |
-| 49 | `sign-in-and-accounts › connect <platform>` | Connect and return with a code, per platform | Pass |
-| 50 | `sign-in-and-accounts › one Instagram sign-in with two accounts` | Two accounts from one sign-in | Pass |
-| 51 | `sign-in-and-accounts › <platform> sign-in with code <code> ends in <error>` | Platform error, no account, missing permission | Pass |
-| 52 | `sign-in-and-accounts › cancelled, expired and reused sign-ins` | cancelled and expired state results | Pass |
-| 53 | `sign-in-and-accounts › unregistered and disabled platforms` | 404 and 503 on connect, unavailable on callback | Pass |
-| 54 | `sign-in-and-accounts › a token past its expiry without a refresh token` | Account shows EXPIRED | Pass |
-| 55 | `instagram/reel › a reel is posted once, with the caller's fields unchanged` | Reel: 202, PUBLISHED, one publish, fields unchanged | Pass |
-| 56 | `instagram/reel › the container is still processing for a while, publish is called once` | IN_PROGRESS then PUBLISHED, one publish | Pass |
-| 57 | `instagram/reel › the container ends in ERROR, publish is never called` | FAILED with platform error | Pass |
-| 58 | `instagram/reel › a bad request is refused with 400 and the field named` | Missing fields, story with both/neither, carousel size, non-HTTPS link | Pass |
-| 59 | `instagram/reel › an unknown account and another upload's id are 404` | 404 for unknown account or another account's upload | Pass |
-| 60 | `instagram/types › an image` | Image post | Pass |
-| 61 | `instagram/types › a story with a video` | Video story | Pass |
-| 62 | `instagram/types › a carousel creates one container per item, then the parent, then publishes once` | Carousel flow | Pass |
-| 63 | `instagram/types › list posts page by page, and get one` | Instagram list and get | Pass |
-| 64 | `youtube/video › a video of <size> bytes through a <mode> host arrives whole, in pieces, as one video` | Whole, pieces and SHA-256 over range, get-only, no-range hosts | Pass |
-| 65 | `youtube/video › a link that gives no size is refused, nothing is sent to YouTube` | no-size link: 400 | Pass |
-| 66 | `youtube/video › the cover is set only after YouTube has processed the video` | Cover after processing | Pass |
-| 67 | `youtube/video › YouTube refuses the video with a 4xx, the call is made once` | 4xx: FAILED at once, one call | Pass |
-| 68 | `youtube/video › a connection dropped in the middle of the file is resumed from the byte YouTube has` | Resume after a drop; one video; SHA-256 matches | Pass |
-| 69 | `youtube/video › list, get, change and delete a video` | YouTube list, get, change, delete | Pass |
-| 70 | `linkedin/posts › a text post carries author and lifecycleState, nothing else added` | Text post body | Pass |
-| 71 | `linkedin/posts › one image goes in content.media, no link field is sent on` | Single image | Pass |
-| 72 | `linkedin/posts › several images go in content.multiImage in order` | Multi-image | Pass |
-| 73 | `linkedin/posts › a document` | Document post | Pass |
-| 74 | `linkedin/posts › a video in parts, with a cover and captions, waits for AVAILABLE, one post, file intact` | Video parts, ETags, cover, captions, one post, SHA-256 | Pass |
-| 75 | `linkedin/posts › a video that LinkedIn cannot process is FAILED and nothing is posted` | PROCESSING_FAILED: no post | Pass |
-| 76 | `linkedin/posts › an article, a poll and a reshare` | Article, poll and reshare bodies | Pass |
-| 77 | `linkedin/posts › the publish call times out or fails with 5xx: never repeated, the upload says it was interrupted` | Interrupted-posting rule: one call, FAILED with the message | Pass |
-| 78 | `linkedin/posts › LinkedIn refuses the post with a 4xx: FAILED with its error` | 4xx: FAILED with the platform error | Pass |
-| 79 | `linkedin/posts › a bad request is refused with 400 and the field named` | LinkedIn field validation | Pass |
-| 80 | `linkedin/posts › change and delete a post` | LinkedIn change and delete | Pass |
+| 24 | `[1.1:19] register youtube` |  | Pass |
+| 25 | `[1.2:19] register LinkedIn` |  | Pass |
+| 26 | `[1.3:19] register INSTAGRAM` |  | Pass |
+| 27 | `[2:25] unknown platform` |  | Pass |
+| 28 | `[3.1:45] YOUTUBE without client_id` |  | Pass |
+| 29 | `[3.2:45] YOUTUBE without client_secret` |  | Pass |
+| 30 | `[3.3:45] YOUTUBE without scope` |  | Pass |
+| 31 | `[3.4:45] LINKEDIN without client_id` |  | Pass |
+| 32 | `[3.5:45] LINKEDIN without client_secret` |  | Pass |
+| 33 | `[3.6:45] LINKEDIN without scope` |  | Pass |
+| 34 | `[3.7:45] INSTAGRAM without client_id` |  | Pass |
+| 35 | `[3.8:45] INSTAGRAM without client_secret` |  | Pass |
+| 36 | `[3.9:45] INSTAGRAM without config_id` |  | Pass |
+| 37 | `[3.10:45] INSTAGRAM without api_version` |  | Pass |
+| 38 | `[4.1:67] LinkedIn without the header Linkedin-Version` |  | Pass |
+| 39 | `[4.2:67] LinkedIn without the header X-Restli-Protocol-Version` |  | Pass |
+| 40 | `[5:72] life of a registration` |  | Pass |
+| 41 | `[1.1:44] a video of 5000 bytes through a range host arrives whole, in pieces, as one video` |  | Pass |
+| 42 | `[1.2:44] a video of 5242880 bytes through a range host arrives whole, in pieces, as one video` |  | Pass |
+| 43 | `[1.3:44] a video of 5242880 bytes through a get-only host arrives whole, in pieces, as one video` |  | Pass |
+| 44 | `[1.4:44] a video of 1572864 bytes through a no-range host arrives whole, in pieces, as one video` |  | Pass |
+| 45 | `[2:51] a link that gives no size is refused, nothing is sent to YouTube` |  | Pass |
+| 46 | `[3:69] the cover is set only after YouTube has processed the video` |  | Pass |
+| 47 | `[4:92] YouTube refuses the video with a 4xx, the call is made once` |  | Pass |
+| 48 | `[5:115] a connection dropped in the middle of the file is resumed from the byte YouTube has` |  | Pass |
+| 49 | `[6:141] list, get, change and delete a video` |  | Pass |
+| 50 | `[1.1:18] get api/platforms needs the right key` |  | Pass |
+| 51 | `[1.2:18] post api/platforms needs the right key` |  | Pass |
+| 52 | `[1.3:18] get api/platforms/supported needs the right key` |  | Pass |
+| 53 | `[1.4:18] get api/platforms/youtube needs the right key` |  | Pass |
+| 54 | `[1.5:18] put api/platforms/youtube needs the right key` |  | Pass |
+| 55 | `[1.6:18] delete api/platforms/youtube needs the right key` |  | Pass |
+| 56 | `[1.7:18] put api/platforms/youtube/status needs the right key` |  | Pass |
+| 57 | `[1.8:18] post api/platforms/youtube/connect needs the right key` |  | Pass |
+| 58 | `[1.9:18] get api/accounts needs the right key` |  | Pass |
+| 59 | `[1.10:18] get api/accounts/00000000-0000-0000-0000-000000000000 needs the right key` |  | Pass |
+| 60 | `[1.11:18] delete api/accounts/00000000-0000-0000-0000-000000000000 needs the right key` |  | Pass |
+| 61 | `[2.1:37] swagger-ui/index.html is open` |  | Pass |
+| 62 | `[2.2:37] social-publisher.yaml is open` |  | Pass |
+| 63 | `[2.3:37] actuator/health is open` |  | Pass |
+| 64 | `[1:8] an image` |  | Pass |
+| 65 | `[2:24] a story with a video` |  | Pass |
+| 66 | `[3:39] a carousel creates one container per item, then the parent, then publishes once` |  | Pass |
+| 67 | `[4:64] list posts page by page, and get one` |  | Pass |
+| 68 | `[1:8] one call to Instagram with the account's token, no upload row` |  | Pass |
+| 69 | `[1:8] a reel is posted once, with the caller's fields unchanged` |  | Pass |
+| 70 | `[2:38] the container is still processing for a while, publish is called once` |  | Pass |
+| 71 | `[3:60] the container ends in ERROR, publish is never called` |  | Pass |
+| 72 | `[4.1:90] a bad request is refused with 400 and the field named` |  | Pass |
+| 73 | `[4.2:90] a bad request is refused with 400 and the field named` |  | Pass |
+| 74 | `[4.3:90] a bad request is refused with 400 and the field named` |  | Pass |
+| 75 | `[4.4:90] a bad request is refused with 400 and the field named` |  | Pass |
+| 76 | `[5:97] an unknown account and another upload's id are 404` |  | Pass |
+| 77 | `[1.1:48] connect YOUTUBE` |  | Pass |
+| 78 | `[1.2:48] connect LINKEDIN` |  | Pass |
+| 79 | `[1.3:48] connect INSTAGRAM` |  | Pass |
+| 80 | `[2:54] one Instagram sign-in with two accounts` |  | Pass |
+| 81 | `[3.1:74] YOUTUBE sign-in with code noperm ends in permissions` |  | Pass |
+| 82 | `[3.2:74] LINKEDIN sign-in with code noperm ends in permissions` |  | Pass |
+| 83 | `[3.3:74] INSTAGRAM sign-in with code noperm ends in permissions` |  | Pass |
+| 84 | `[3.4:74] YOUTUBE sign-in with code bad ends in platform` |  | Pass |
+| 85 | `[3.5:74] LINKEDIN sign-in with code bad ends in platform` |  | Pass |
+| 86 | `[3.6:74] INSTAGRAM sign-in with code bad ends in platform` |  | Pass |
+| 87 | `[3.7:74] INSTAGRAM sign-in with code none ends in platform` |  | Pass |
+| 88 | `[4:84] cancelled, expired and reused sign-ins` |  | Pass |
+| 89 | `[5:120] unregistered and disabled platforms` |  | Pass |
+| 90 | `[6:147] a token past its expiry without a refresh token` |  | Pass |
+| 91 | `[1:3] an account of another platform is 400, and nothing is saved` |  | Pass |
+| 92 | `[2:17] an account that is not CONNECTED is 409` |  | Pass |
+| 93 | `[3:41] a disabled platform is 503 with its message` |  | Pass |
+| 94 | `[1:9] a huge JSON error from the platform is cut to at most 2,000 characters` |  | Pass |
+| 95 | `[2:23] an HTML page from a proxy is stored as a short JSON error` |  | Pass |
+| 96 | `[3:43] request, upload_uri and file links are in no response and no log line` |  | Pass |
+| 97 | `[1:16] a 5xx twice, then success: retried after the delay, the post is made once` |  | Pass |
+| 98 | `[2:35] the platform never answers a step, it is retried and succeeds, the post is made once` |  | Pass |
+| 99 | `[3:47] a 5xx on every try is FAILED after the sixth failure` |  | Pass |
+| 100 | `[4.1:63] a 4xx on the create_container step is FAILED at once, the call is made once` |  | Pass |
+| 101 | `[4.2:63] a 4xx on the container_status step is FAILED at once, the call is made once` |  | Pass |
+| 102 | `[4.3:63] a 4xx on the media_publish step is FAILED at once, the call is made once` |  | Pass |
+| 103 | `[5:69] a first attempt on a dropped connection is not retried by the client, the worker retries it later` |  | Pass |
+| 104 | `[6:79] the mock closes the connection after answering, the next call is made on a new one` |  | Pass |
+| 105 | `[1:15] disconnect is 409 while an upload runs, then 204 and the uploads are gone` |  | Pass |
+| 106 | `[2:52] the same request sent twice is two uploads and two posts` |  | Pass |
+| 107 | `[1:8] the host pauses between chunks, the whole file arrives and the SHA-256 matches` |  | Pass |
+| 108 | `[1:9] filters, paging and the newest first` |  | Pass |
+| 109 | `[2:89] a size over 200 is refused` |  | Pass |
+| 110 | `[1:18] a text post carries author and lifecycleState, nothing else added` |  | Pass |
+| 111 | `[2:28] one image goes in content.media, no link field is sent on` |  | Pass |
+| 112 | `[3:37] several images go in content.multiImage in order` |  | Pass |
+| 113 | `[4:47] a document` |  | Pass |
+| 114 | `[5:54] a video in parts, with a cover and captions, waits for AVAILABLE, one post, file intact` |  | Pass |
+| 115 | `[6:81] a video that LinkedIn cannot process is FAILED and nothing is posted` |  | Pass |
+| 116 | `[7:96] an article, a poll and a reshare` |  | Pass |
+| 117 | `[8:107] the publish call times out or fails with 5xx: never repeated, the upload says it was interrupted` |  | Pass |
+| 118 | `[9:124] LinkedIn refuses the post with a 4xx: FAILED with its error` |  | Pass |
+| 119 | `[10.1:142] a bad request is refused with 400 and the field named` |  | Pass |
+| 120 | `[10.2:142] a bad request is refused with 400 and the field named` |  | Pass |
+| 121 | `[10.3:142] a bad request is refused with 400 and the field named` |  | Pass |
+| 122 | `[10.4:142] a bad request is refused with 400 and the field named` |  | Pass |
+| 123 | `[10.5:142] a bad request is refused with 400 and the field named` |  | Pass |
+| 124 | `[10.6:142] a bad request is refused with 400 and the field named` |  | Pass |
+| 125 | `[10.7:142] a bad request is refused with 400 and the field named` |  | Pass |
+| 126 | `[11:152] change and delete a post` |  | Pass |
 
-## API tests still to write (docs/test.md, one replica)
+## Unit tests, module api
 
 | S. No | Test method name | Description | Status |
 |---|---|---|---|
-| 81 | `uploads › account of another platform, not CONNECTED, platform disabled` | 400, 409, 503 (404 for unknown is done) | Pending |
-| 82 | `uploads › list with status, platform, post_type, page, size` | Filters, newest first, size over 200 refused | Pending |
-| 83 | `uploads › retry: 5xx or timeout, then success` | Retried after 10 s, 30 s ...; one post | Pending |
-| 84 | `uploads › retry: 5xx on every try` | FAILED after the sixth failure | Pending |
-| 85 | `uploads › Instagram 4xx on a step` | FAILED at once; call made once | Pending |
-| 86 | `uploads › huge or HTML platform error` | Stored error is valid JSON, at most 2,000 characters, no stack trace | Pending |
-| 87 | `uploads › request, upload_uri and file links never exposed` | Not in any response or log line | Pending |
-| 88 | `uploads › disconnect with an unfinished upload` | 409; after it ends 204 and uploads gone | Pending |
-| 89 | `uploads › the same request sent twice` | Two uploads, two posts | Pending |
-| 90 | `uploads › a call whose first attempt gets a dropped connection` | Not retried by the client; the worker retries on its own delays | Pending |
-| 91 | `uploads › the mock closes an idle connection, then a call is made` | Call succeeds on a new connection | Pending |
-| 92 | `uploads › a 100 MB file read slowly` | Not cut; SHA-256 matches | Pending |
-| 93 | `uploads › Instagram get` | Get one post by id; no upload row | Pending |
-| 94 | `uploads › file on LocalStack` | Size and bytes read correctly from LocalStack S3 (needs LOCALSTACK_AUTH_TOKEN and its terms checked) | TBD |
+| 127 | `DomainTest.accountExpiresOnlyWhenItCannotBeRenewed` |  | Pass |
+| 128 | `DomainTest.platformNamesIgnoreCaseAndUnknownOnesAreRejected` |  | Pass |
+| 129 | `UploadErrorTest.storedJsonStaysWithinTheLimitWhenTextsNeedEscaping` |  | Pass |
+| 130 | `UploadErrorTest.youTubeReasonIsTakenFromTheFirstEntryOfErrorsAndCut` |  | Pass |
+| 131 | `UploadErrorTest.noStackTraceOrExceptionTextAppearsInAnyDetailOrInTheStoredJson` |  | Pass |
+| 132 | `UploadErrorTest.platformAnswerWithAnErrorStatusHasSourcePlatformAndKeepsItsStatus` |  | Pass |
+| 133 | `UploadErrorTest.emptyStoredTextReadsBackAsNoError` |  | Pass |
+| 134 | `UploadErrorTest.detailIsCutAtFiveHundredCharacters` |  | Pass |
+| 135 | `UploadErrorTest.storedJsonIsValidAndAtMostTwoThousandCharactersEvenForAHugeReply` |  | Pass |
+| 136 | `UploadErrorTest.errorReadsBackFromItsStoredJson` |  | Pass |
+| 137 | `UploadErrorTest.platformCallMarkedAsNetworkHasSourceNetwork` |  | Pass |
+| 138 | `UploadErrorTest.timeoutAndIoFailuresAnywhereInTheCauseChainHaveSourceNetwork` |  | Pass |
+| 139 | `UploadErrorTest.unknownPlatformFieldsAreDropped` |  | Pass |
+| 140 | `UploadErrorTest.anyOtherFailureHasSourceServiceWithAFixedDetail` |  | Pass |
+| 141 | `UploadErrorTest.everyPlatformTextIsCutAtThreeHundredCharacters` |  | Pass |
+| 142 | `UploadErrorTest.platformFailureDetailUsesThePlatformsOwnMessageNotTheExceptionMessage` |  | Pass |
+| 143 | `UploadErrorTest.replyThatIsNotAJsonObjectGivesNoPlatformFields` |  | Pass |
+| 144 | `UploadErrorTest.storedJsonStaysWithinTheLimitWhenOnlyTheDetailIsHuge` |  | Pass |
+
+## Unit tests, module root
+
+| S. No | Test method name | Description | Status |
+|---|---|---|---|
+| 145 | `ApplicationStartsTest.appConfigIsEncryptedInTheTableAndReadsBack` |  | Pass |
+| 146 | `LogMaskingTest.jsonTokenFieldsInAMessageAreMasked` |  | Pass |
+| 147 | `LogMaskingTest.loginCodeAndStateInAMessageAreMasked` |  | Pass |
+| 148 | `LogMaskingTest.clientSecretInAMessageIsMasked` |  | Pass |
+| 149 | `LogMaskingTest.accessTokenInAMessageIsMasked` |  | Pass |
+| 150 | `LogMaskingTest.refreshTokenInAMessageIsMasked` |  | Pass |
+| 151 | `LogMaskingTest.inputTokenAndSignedLinkSecretsAreMasked` |  | Pass |
+| 152 | `LogMaskingTest.everyLineStartsWithATimestampAndEndsWithANewline` |  | Pass |
+| 153 | `LogMaskingTest.maskingIsNotCaseSensitive` |  | Pass |
+| 154 | `LogMaskingTest.bearerTokenInAMessageIsMasked` |  | Pass |
+| 155 | `LogMaskingTest.secretsInAnExceptionMessageAndStackTraceAreMasked` |  | Pass |
+| 156 | `LogMaskingTest.ordinaryTextIsLeftAsItIs` |  | Pass |
+
+## Unit tests, module impl
+
+| S. No | Test method name | Description | Status |
+|---|---|---|---|
+| 157 | `AccountRepositoryTest.accountReturnedToCallersCarriesNoTokenText` |  | Pass |
+| 158 | `AccountRepositoryTest.anotherExternalAccountOnTheSamePlatformIsAnotherRow` |  | Pass |
+| 159 | `AccountRepositoryTest.theSameAccountSignedInAgainUpdatesOneRow` |  | Pass |
+| 160 | `AccountRepositoryTest.refreshTokenIsKeptWhenThePlatformSendsNoNewOne` |  | Pass |
+| 161 | `AccountRepositoryTest.updatedTokensAreEncryptedAndReplaceTheOldOnes` |  | Pass |
+| 162 | `AccountRepositoryTest.tokensAreEncryptedInTheTableAndReadBackInClearText` |  | Pass |
+| 163 | `PlatformClientFactoryTest.typedAccessorsReturnTheSameKeptClient` |  | Pass |
+| 164 | `PlatformClientFactoryTest.eachRegistrationGetsItsOwnClientOfTheRightKind` |  | Pass |
+| 165 | `PlatformClientFactoryTest.clientIsRebuiltAfterUpdatedAtChanges` |  | Pass |
+| 166 | `PlatformClientFactoryTest.clientIsKeptWhileTheRegistrationIsUnchanged` |  | Pass |
+| 167 | `PlatformClientTest.platformErrorBecomesPlatformCallException` |  | Pass |
+| 168 | `PlatformClientTest.authorizationUrlIsEncoded` |  | Pass |
+| 169 | `PlatformClientTest.linkedInTokenAndAccount` |  | Pass |
+| 170 | `PlatformClientTest.instagramListsTheAssignedAccountsAndReadsJsonSentAsTextJavascript` |  | Pass |
+| 171 | `HttpClientConfigTest.aConnectionTheServerClosedWhileIdleIsReplacedBeforeUse` |  | Pass |
+| 172 | `HttpClientConfigTest.timeoutsAreTheConfiguredOnes` |  | Pass |
+| 173 | `HttpClientConfigTest.poolSizesDefaultToTwoHundredAndOneHundred` |  | Pass |
+| 174 | `HttpClientConfigTest.poolSizesAreTheConfiguredOnes` |  | Pass |
+| 175 | `HttpClientConfigTest.automaticRetriesAreOffSoARequestIsSentOnlyOnce` |  | Pass |
+| 176 | `TokenCipherTest.roundTripsAndUsesAFreshIv` |  | Pass |
+| 177 | `TokenCipherTest.rejectsTamperedText` |  | Pass |
+| 178 | `FileSourceTest.openFollowsRedirectsToo` |  | Pass |
+| 179 | `FileSourceTest.hostServerErrorIsRetryable` |  | Pass |
+| 180 | `FileSourceTest.addressThatIsNotHttpIsRejectedBeforeAnyRequest` |  | Pass |
+| 181 | `FileSourceTest.linkThatRefusesHeadWorksBecauseOnlyGetIsUsed` |  | Pass |
+| 182 | `FileSourceTest.closingAPieceReadFromAHostThatIgnoresRangeDoesNotDrainTheRestOfTheFile` |  | Pass |
+| 183 | `FileSourceTest.contentTypeIsReadAndDefaultsToOctetStream` |  | Pass |
+| 184 | `FileSourceTest.openAtTheStartOfAHostThatIgnoresRangeNeedsNoSkip` |  | Pass |
+| 185 | `FileSourceTest.sizeProbeNeverReadsTheBodyOfAHostThatIgnoresRange` |  | Pass |
+| 186 | `FileSourceTest.sixthRedirectIsRefused` |  | Pass |
+| 187 | `FileSourceTest.sizeComesFromTheTotalOfAOneByteRangeRequest` |  | Pass |
+| 188 | `FileSourceTest.redirectWithoutALocationIsRefused` |  | Pass |
+| 189 | `FileSourceTest.hostThatAnswers200ToARangeIsReadFromTheStartAndSkippedAndCutAtTheLastByte` |  | Pass |
+| 190 | `FileSourceTest.openReportsAMissingFile` |  | Pass |
+| 191 | `FileSourceTest.sizeComesFromContentLengthWhenTheHostIgnoresRange` |  | Pass |
+| 192 | `FileSourceTest.redirectsAreFollowedUpToFive` |  | Pass |
+| 193 | `FileSourceTest.notFoundIsAnErrorTheCallerCanActOn` |  | Pass |
+| 194 | `FileSourceTest.unreachableHostIsANetworkFailureAndTheMessageKeepsTheQueryOut` |  | Pass |
+| 195 | `FileSourceTest.openReadsExactlyTheRequestedByteRange` |  | Pass |
+| 196 | `FileSourceTest.linkWithoutASizeIsRejected` |  | Pass |
+| 197 | `FileSourceTest.partialAnswerWithoutATotalIsRejected` |  | Pass |
+| 198 | `InstagramPostServiceImplTest.getCallsInstagramWithThePostIdAndTheAccountsToken` |  | Pass |
+| 199 | `InstagramPostServiceImplTest.postServiceHasNoWayToCreateAnUploadRow` |  | Pass |
+| 200 | `InstagramPostServiceImplTest.listCallsInstagramForTheAccountsOwnUserIdWithItsToken` |  | Pass |
+| 201 | `InstagramRequestValidatorTest.imageNeedsAnImageUrl` |  | Pass |
+| 202 | `InstagramRequestValidatorTest.carouselItemNeedsExactlyOneOfImageOrVideoAndNamesTheItem` |  | Pass |
+| 203 | `InstagramRequestValidatorTest.reelCoverMustBeHttpsWhenGiven` |  | Pass |
+| 204 | `InstagramRequestValidatorTest.carouselWithOneItemIsRejected` |  | Pass |
+| 205 | `InstagramRequestValidatorTest.storyWithNeitherImageNorVideoIsRejected` |  | Pass |
+| 206 | `InstagramRequestValidatorTest.reelNeedsAVideoUrl` |  | Pass |
+| 207 | `InstagramRequestValidatorTest.storyWithOneOfImageOrVideoIsAccepted` |  | Pass |
+| 208 | `InstagramRequestValidatorTest.validatorBelongsToInstagram` |  | Pass |
+| 209 | `InstagramRequestValidatorTest.carouselWithTwoAndWithTwentyItemsIsAccepted` |  | Pass |
+| 210 | `InstagramRequestValidatorTest.carouselWithTwentyOneItemsIsRejected` |  | Pass |
+| 211 | `InstagramRequestValidatorTest.storyWithBothImageAndVideoIsRejected` |  | Pass |
+| 212 | `InstagramRequestValidatorTest.postTypesInstagramDoesNotOfferAreRejected` |  | Pass |
+| 213 | `InstagramUploaderTest.resultGivesTheMediaIdAndPermalinkFromTheRow` |  | Pass |
+| 214 | `InstagramUploaderTest.carouselCreatesOneItemContainerPerStepAndKeepsTheOnesAlreadyMade` |  | Pass |
+| 215 | `InstagramUploaderTest.reelAndStoryOnlyAddTheirMediaType` |  | Pass |
+| 216 | `InstagramUploaderTest.publishingAfterACrashWithTheMediaIdSavedOnlyReadsThePermalink` |  | Pass |
+| 217 | `InstagramUploaderTest.publishingPublishesAFinishedContainerOnceAndSavesTheMediaIdBeforeReadingThePermalink` |  | Pass |
+| 218 | `InstagramUploaderTest.containerThatIsNotReadyAtPublishingFailsInsteadOfPublishing` |  | Pass |
+| 219 | `InstagramUploaderTest.containerInErrorFailsAtOnceWithInstagramsReasonAndIsNotRetryable` |  | Pass |
+| 220 | `InstagramUploaderTest.acceptedRowThatAlreadyHasAContainerMovesOnWithoutCreatingAnother` |  | Pass |
+| 221 | `InstagramUploaderTest.carouselMakesTheNextItemRightAwayWhileItemsAreMissing` |  | Pass |
+| 222 | `InstagramUploaderTest.containerInProgressIsCheckedAgainLater` |  | Pass |
+| 223 | `InstagramUploaderTest.imageContainerIsCreatedWithTheCallersFieldsUnchangedAndSaved` |  | Pass |
+| 224 | `InstagramUploaderTest.finishedUploadsAreLeftAlone` |  | Pass |
+| 225 | `InstagramUploaderTest.clientErrorFromInstagramPropagatesAsNotRetryable` |  | Pass |
+| 226 | `InstagramUploaderTest.finishedContainerMovesToPublishing` |  | Pass |
+| 227 | `InstagramUploaderTest.permalinkIsOptionalWhenInstagramDoesNotReturnOne` |  | Pass |
+| 228 | `InstagramUploaderTest.serverErrorFromInstagramPropagatesAsRetryableAndSavesNothing` |  | Pass |
+| 229 | `InstagramUploaderTest.containerAlreadyPublishedAfterACrashEndsPublishedWithNoPostIdAndIsNotPublishedAgain` |  | Pass |
+| 230 | `InstagramUploaderTest.carouselParentIsCreatedOnlyWhenEveryItemIsFinished` |  | Pass |
+| 231 | `LinkedInPostServiceImplTest.changeWithNoChangeableFieldIsRejectedWithoutCallingLinkedIn` |  | Pass |
+| 232 | `LinkedInPostServiceImplTest.changeSendsOnlyTheChangeableFieldsWithTheUrnFromThePathAndTheAccountsToken` |  | Pass |
+| 233 | `LinkedInPostServiceImplTest.postServiceHasNoWayToCreateAnUploadRow` |  | Pass |
+| 234 | `LinkedInPostServiceImplTest.getCallsLinkedInWithThePostUrnAndTheAccountsToken` |  | Pass |
+| 235 | `LinkedInPostServiceImplTest.deleteCallsLinkedInWithThePostUrnAndTheAccountsToken` |  | Pass |
+| 236 | `LinkedInRequestValidatorTest.pollNeedsAPollObject` |  | Pass |
+| 237 | `LinkedInRequestValidatorTest.validatorBelongsToLinkedIn` |  | Pass |
+| 238 | `LinkedInRequestValidatorTest.reshareNeedsAParent` |  | Pass |
+| 239 | `LinkedInRequestValidatorTest.videoNeedsAnHttpsVideoUrlAndAnyOptionalFileLinkMustBeHttpsToo` |  | Pass |
+| 240 | `LinkedInRequestValidatorTest.postTypesLinkedInDoesNotOfferAreRejected` |  | Pass |
+| 241 | `LinkedInRequestValidatorTest.documentNeedsAnHttpsDocumentUrlAndATitle` |  | Pass |
+| 242 | `LinkedInRequestValidatorTest.textNeedsCommentary` |  | Pass |
+| 243 | `LinkedInRequestValidatorTest.everyImageNeedsAnHttpsLink` |  | Pass |
+| 244 | `LinkedInRequestValidatorTest.imageNeedsOneToTwentyImages` |  | Pass |
+| 245 | `LinkedInRequestValidatorTest.articleNeedsASourceAndAnyThumbnailMustBeHttps` |  | Pass |
+| 246 | `LinkedInUploaderTest.restartAfterACrashAsksOnlyForTheAddressesThatAreMissing` |  | Pass |
+| 247 | `LinkedInUploaderTest.everyPartsETagIsSavedAndPartsGoToTheirOwnAddresses` |  | Pass |
+| 248 | `LinkedInUploaderTest.videoLinkedInCouldNotProcessFailsTheUpload` |  | Pass |
+| 249 | `LinkedInUploaderTest.imagesAreListedAndEachGetsAnAddressSavedBeforeMovingOn` |  | Pass |
+| 250 | `LinkedInUploaderTest.afterTheLastImageTheStepMovesToPublishing` |  | Pass |
+| 251 | `LinkedInUploaderTest.serverErrorOnThePostCallIsAlsoNotRepeated` |  | Pass |
+| 252 | `LinkedInUploaderTest.videoPostFlowMakesEachCallOnceAndPostsOnce` |  | Pass |
+| 253 | `LinkedInUploaderTest.videoCoverAndCaptionsAreAskedForWhenTheRequestHasThem` |  | Pass |
+| 254 | `LinkedInUploaderTest.timeoutOrServerErrorOnThePostCallIsNotRepeatedAndEndsWithTheInterruptedMessage` |  | Pass |
+| 255 | `LinkedInUploaderTest.videoWaitsUntilLinkedInSaysAvailable` |  | Pass |
+| 256 | `LinkedInUploaderTest.videoIsFinishedWithTheETagsInPartOrderOnceEveryPartIsSent` |  | Pass |
+| 257 | `LinkedInUploaderTest.rowFoundInPostingWithoutAPostIdEndsFailedWithTheInterruptedMessageAndSendsNothing` |  | Pass |
+| 258 | `LinkedInUploaderTest.restartSendsOnlyThePartsThatHaveNoETagYet` |  | Pass |
+| 259 | `LinkedInUploaderTest.rowThatAlreadyHasAPostIdEndsPublishedWithoutCallingLinkedIn` |  | Pass |
+| 260 | `LinkedInUploaderTest.imageIsSentWholeToItsAddressInOneRequest` |  | Pass |
+| 261 | `LinkedInUploaderTest.videoSizeComesFromTheFileAndItsPartsAreSaved` |  | Pass |
+| 262 | `LinkedInUploaderTest.textPostNeedsNoFilesAndGoesStraightToPublishing` |  | Pass |
+| 263 | `LinkedInUploaderTest.postBodyHasTheAuthorTheFileIdsAndNoFileLinks` |  | Pass |
+| 264 | `LinkedInUploaderTest.finishedUploadsAreLeftAlone` |  | Pass |
+| 265 | `LinkedInUploaderTest.clientErrorOnThePostCallIsReportedAsLinkedInsOwnError` |  | Pass |
+| 266 | `LinkedInUploaderTest.postIsMarkedPostingBeforeTheCallGoesOutAndIsSavedWithItsLinkAfter` |  | Pass |
+| 267 | `DefinitionsTest.instagramNeedsConfigIdAndApiVersionAndCannotChangeOrDelete` |  | Pass |
+| 268 | `DefinitionsTest.linkedInNeedsItsTwoVersionHeadersAndOffersSevenPostTypesWithoutList` |  | Pass |
+| 269 | `DefinitionsTest.everyDefinitionKeepsTheClientSecretOutOfThePublicKeysByNamingIt` |  | Pass |
+| 270 | `DefinitionsTest.everySupportedPlatformHasExactlyOneDefinition` |  | Pass |
+| 271 | `DefinitionsTest.youTubeNeedsClientIdSecretAndScopeAndOffersVideoWithEveryOperation` |  | Pass |
+| 272 | `PlatformRepositoryTest.callbackAddressComesFromTheConfiguredBase` |  | Pass |
+| 273 | `PlatformRepositoryTest.appConfigIsEncryptedInTheTable` |  | Pass |
+| 274 | `PlatformRepositoryTest.sameConfigEncryptsToDifferentTextEachTime` |  | Pass |
+| 275 | `PlatformRepositoryTest.appConfigReadsBackTheSame` |  | Pass |
+| 276 | `PlatformRepositoryTest.savingChangesUpdatesTheSameRowAndKeepsItEncrypted` |  | Pass |
+| 277 | `PlatformServiceImplTest.duplicateIsRejected` |  | Pass |
+| 278 | `PlatformServiceImplTest.secretIsNeverReturned` |  | Pass |
+| 279 | `PlatformServiceImplTest.missingKeyIsRejected` |  | Pass |
+| 280 | `PlatformServiceImplTest.enableClearsTheMessageAndDisableSetsADefault` |  | Pass |
+| 281 | `PlatformServiceImplTest.deleteIsRefusedWhileAccountsExist` |  | Pass |
+| 282 | `SignInServiceImplTest.refusesWithoutSavingAnything` |  | Pass |
+| 283 | `SignInServiceImplTest.connects` |  | Pass |
+| 284 | `PlatformUploadRepositoriesTest.savingTwiceUpdatesTheSameRow` |  | Pass |
+| 285 | `PlatformUploadRepositoriesTest.deletingTheUploadDeletesItsPlatformRow` |  | Pass |
+| 286 | `PlatformUploadRepositoriesTest.linkedInRepositorySavesAndReadsOnlyItsOwnTable` |  | Pass |
+| 287 | `PlatformUploadRepositoriesTest.deletingAnAccountsUploadsDeletesTheirPlatformRows` |  | Pass |
+| 288 | `PlatformUploadRepositoriesTest.instagramRepositorySavesAndReadsOnlyItsOwnTable` |  | Pass |
+| 289 | `PlatformUploadRepositoriesTest.youTubeRepositorySavesAndReadsOnlyItsOwnTable` |  | Pass |
+| 290 | `PlatformUploadRepositoriesTest.aRowUnderAnotherAccountIsNotFound` |  | Pass |
+| 291 | `PlatformUploadRepositoriesTest.aPlatformRepositoryNeverReturnsAnotherPlatformsRow` |  | Pass |
+| 292 | `RequestFieldsTest.requireTextNamesTheMissingField` |  | Pass |
+| 293 | `RequestFieldsTest.addressRejectsOtherSchemesMissingHostAndInvalidText` |  | Pass |
+| 294 | `RequestFieldsTest.linkRejectsPlainHttpWhenHttpsIsRequired` |  | Pass |
+| 295 | `RequestFieldsTest.exactlyOneAcceptsOneAndChecksItIsHttps` |  | Pass |
+| 296 | `RequestFieldsTest.exactlyOneRejectsNeitherAndBoth` |  | Pass |
+| 297 | `RequestFieldsTest.addressAcceptsHttpAndHttpsWithAHost` |  | Pass |
+| 298 | `RequestFieldsTest.linkRejectsOtherSchemesNoHostAndNonStringValues` |  | Pass |
+| 299 | `RequestFieldsTest.linkAcceptsPlainHttpWhenHttpsIsNotRequired` |  | Pass |
+| 300 | `RequestFieldsTest.linkAcceptsHttpsAndAbsentField` |  | Pass |
+| 301 | `RequestFieldsTest.textReturnsNonBlankStringAndNullForMissingBlankOrNonString` |  | Pass |
+| 302 | `RequestFieldsTest.requireLinkNeedsThePresenceAndAnHttpsValue` |  | Pass |
+| 303 | `RetryPolicyTest.sixthFailureIsFinalSoThereIsNoDelay` |  | Pass |
+| 304 | `RetryPolicyTest.delaysAreTenThirtyNinetySecondsThenFourAndAHalfThenThirteenAndAHalfMinutes` |  | Pass |
+| 305 | `RetryPolicyTest.zeroOrNegativeFailureCountGivesNoDelay` |  | Pass |
+| 306 | `UploadContextsTest.unregisteredPlatformIsNotFound` |  | Pass |
+| 307 | `UploadContextsTest.lapsingTokenWithoutRefreshTokenAsksToReconnect` |  | Pass |
+| 308 | `UploadContextsTest.tokenWithNoExpiryIsNeverRenewed` |  | Pass |
+| 309 | `UploadContextsTest.accountWithoutStoredTokensIsNotFound` |  | Pass |
+| 310 | `UploadContextsTest.tokenExpiringWithinTwoMinutesIsRenewedAndSaved` |  | Pass |
+| 311 | `UploadContextsTest.unknownAccountIsNotFound` |  | Pass |
+| 312 | `UploadContextsTest.tokenThatLastsBeyondTwoMinutesIsUsedAsIs` |  | Pass |
+| 313 | `UploadContextsTest.alreadyExpiredTokenWithRefreshTokenIsRenewedAndSaved` |  | Pass |
+| 314 | `UploadRepositoryImplTest.atMostOneUploadPerAccountIsClaimedAtATime` |  | Pass |
+| 315 | `UploadRepositoryImplTest.finishingAStepReleasesTheClaimAndSchedulesTheNextRun` |  | Pass |
+| 316 | `UploadRepositoryImplTest.theSameIdUnderAnotherAccountIsNotFound` |  | Pass |
+| 317 | `UploadRepositoryImplTest.oneClaimantWinsARaceBetweenTwoThreads` |  | Pass |
+| 318 | `UploadRepositoryImplTest.listingReturnsOnlyTheAccountsOwnUploads` |  | Pass |
+| 319 | `UploadRepositoryImplTest.finishedUploadsAreNeverClaimed` |  | Pass |
+| 320 | `UploadRepositoryImplTest.aClaimedRowIsSkippedUntilTheLeaseEnds` |  | Pass |
+| 321 | `UploadRepositoryImplTest.deletingAnAccountRemovesOnlyItsUploads` |  | Pass |
+| 322 | `UploadRepositoryImplTest.theSameIdUnderTwoAccountsAreTwoSeparateRows` |  | Pass |
+| 323 | `UploadRepositoryImplTest.noRepositoryMethodReadsOrChangesARowWithoutAnAccount` |  | Pass |
+| 324 | `UploadServiceImplTest.getOfAnUploadUnderAnotherAccountIsNotFound` |  | Pass |
+| 325 | `UploadServiceImplTest.invalidRequestFromTheValidatorIsNotSaved` |  | Pass |
+| 326 | `UploadServiceImplTest.bodyThatIsNotAJsonObjectIsRejected` |  | Pass |
+| 327 | `UploadServiceImplTest.disabledPlatformIsUnavailableAndNothingIsSaved` |  | Pass |
+| 328 | `UploadServiceImplTest.accountOfAnotherPlatformIsABadRequestAndNothingIsSaved` |  | Pass |
+| 329 | `UploadServiceImplTest.platformThatIsNotRegisteredIsUnavailable` |  | Pass |
+| 330 | `UploadServiceImplTest.accountThatIsNotConnectedIsAConflictAndNothingIsSaved` |  | Pass |
+| 331 | `UploadServiceImplTest.unknownAccountIsNotFoundAndNothingIsSaved` |  | Pass |
+| 332 | `UploadServiceImplTest.getBeforeThePlatformReturnedAnythingHasNoResult` |  | Pass |
+| 333 | `UploadServiceImplTest.acceptedRequestIsSavedAsAcceptedAndNothingIsSentToThePlatform` |  | Pass |
+| 334 | `UploadServiceImplTest.getReturnsTheRowWithPostIdAndPermalinkFromThePlatformsTable` |  | Pass |
+| 335 | `UploadWorkerTest.platform5xxIsRetriedWithTheDelayOfItsAttemptNumber` |  | Pass |
+| 336 | `UploadWorkerTest.sweepAsksForAsManyUploadsAsThereAreFreeSlots` |  | Pass |
+| 337 | `UploadWorkerTest.slotIsFreedWhenTheStepEnds` |  | Pass |
+| 338 | `UploadWorkerTest.sweepClaimsNothingWhileEverySlotIsBusy` |  | Pass |
+| 339 | `UploadWorkerTest.missingAccountFailsTheUploadWithoutCallingThePlatform` |  | Pass |
+| 340 | `UploadWorkerTest.failureToSaveTheResultDoesNotEscapeTheWorker` |  | Pass |
+| 341 | `UploadWorkerTest.stepIsGivenTheContextOfTheUploadsAccount` |  | Pass |
+| 342 | `UploadWorkerTest.eachStatusRunsTheStepOfItsPlatformAndSavesTheNewStatus` |  | Pass |
+| 343 | `UploadWorkerTest.unexpectedExceptionFailsWithAFixedMessageAndNoInternalDetail` |  | Pass |
+| 344 | `UploadWorkerTest.sixthFailureInARowEndsFailed` |  | Pass |
+| 345 | `UploadWorkerTest.progressResetsTheCountOfFailuresInARow` |  | Pass |
+| 346 | `UploadWorkerTest.timeoutLeavesTheRowRetryableWithTheFirstDelay` |  | Pass |
+| 347 | `UploadWorkerTest.invalidRequestFromAStepFailsWithItsMessage` |  | Pass |
+| 348 | `UploadWorkerTest.platformWithoutAnUploaderFailsTheUpload` |  | Pass |
+| 349 | `UploadWorkerTest.uploadClaimedBeyondTheSlotLimitIsHandedBackUnrunAndUnchanged` |  | Pass |
+| 350 | `UploadWorkerTest.platform4xxFailsAtOnceWithoutRetry` |  | Pass |
+| 351 | `YouTubePostServiceImplTest.getOfAVideoYouTubeDoesNotHaveIsNotFound` |  | Pass |
+| 352 | `YouTubePostServiceImplTest.changeCallsYouTubeWithTheIdFromThePathTheBodyAndTheAccountsToken` |  | Pass |
+| 353 | `YouTubePostServiceImplTest.postServiceHasNoWayToCreateAnUploadRow` |  | Pass |
+| 354 | `YouTubePostServiceImplTest.listCallsYouTubeWithTheAccountsToken` |  | Pass |
+| 355 | `YouTubePostServiceImplTest.getCallsYouTubeWithTheVideoIdAndTheAccountsToken` |  | Pass |
+| 356 | `YouTubePostServiceImplTest.deleteCallsYouTubeWithTheVideoIdAndTheAccountsToken` |  | Pass |
+| 357 | `YouTubeRequestValidatorTest.everyOtherPostTypeIsRejected` |  | Pass |
+| 358 | `YouTubeRequestValidatorTest.videoUrlMustBeHttps` |  | Pass |
+| 359 | `YouTubeRequestValidatorTest.videoUrlIsRequired` |  | Pass |
+| 360 | `YouTubeRequestValidatorTest.validatorBelongsToYouTube` |  | Pass |
+| 361 | `YouTubeRequestValidatorTest.privacyLeftOutIsAllowed` |  | Pass |
+| 362 | `YouTubeRequestValidatorTest.thumbnailUrlMustBeHttpsWhenGiven` |  | Pass |
+| 363 | `YouTubeUploaderTest.emptyVideoFileIsRejectedBeforeAnythingIsSentToYouTube` |  | Pass |
+| 364 | `YouTubeUploaderTest.succeededProcessingMovesToTheCoverStep` |  | Pass |
+| 365 | `YouTubeUploaderTest.coverIsNotSetBeforeYouTubeSaysSucceeded` |  | Pass |
+| 366 | `YouTubeUploaderTest.withACoverTheUploadWaitsForProcessingBeforeFinishing` |  | Pass |
+| 367 | `YouTubeUploaderTest.sendResumesFromTheByteYouTubeReportsNotFromWhatWeSentLast` |  | Pass |
+| 368 | `YouTubeUploaderTest.notifySubscribersDefaultsToFalse` |  | Pass |
+| 369 | `YouTubeUploaderTest.startSendsOnlyTheCallersFieldsWithoutOurTwoLinksAndTheNotifyFlag` |  | Pass |
+| 370 | `YouTubeUploaderTest.resultIsEmptyWhenNothingWasSaved` |  | Pass |
+| 371 | `YouTubeUploaderTest.finishedUploadAnsweredAgainGivesTheSameVideoWithoutSendingBytes` |  | Pass |
+| 372 | `YouTubeUploaderTest.lastPieceEndsAtTheLastByteOfTheFile` |  | Pass |
+| 373 | `YouTubeUploaderTest.failedProcessingFailsTheUploadWithYouTubesReason` |  | Pass |
+| 374 | `YouTubeUploaderTest.coverFailureKeepsThePostIdOfTheUploadedVideo` |  | Pass |
+| 375 | `YouTubeUploaderTest.coverIsSetFromTheWholeCoverFileAfterProcessingSucceeded` |  | Pass |
+| 376 | `YouTubeUploaderTest.firstPieceIsOneChunkFromByteZero` |  | Pass |
+
+## Unit tests, module rest
+
+| S. No | Test method name | Description | Status |
+|---|---|---|---|
+| 377 | `ApiErrorsTest.validationErrorNamesTheFieldByTheCallersJsonName` |  | Pass |
+| 378 | `ApiErrorsTest.unknownPlatformInThePathIsBadRequestListingTheSupportedOnes` |  | Pass |
+| 379 | `ApiErrorsTest.validationErrorOfANestedListItemUsesTheJsonNamesAlongTheWholePath` |  | Pass |
+| 380 | `ApiErrorsTest.invalidRequestIsBadRequest` |  | Pass |
+| 381 | `ApiErrorsTest.unexpectedErrorMessageIsTheSameForEveryException` |  | Pass |
+| 382 | `ApiErrorsTest.platformFailureIsBadGatewayWithSourceAndPlatformStatus` |  | Pass |
+| 383 | `ApiErrorsTest.platformTimeoutIsBadGatewayWithNetworkSource` |  | Pass |
+| 384 | `ApiErrorsTest.unavailablePlatformIsServiceUnavailable` |  | Pass |
+| 385 | `ApiErrorsTest.unexpectedErrorIsInternalServerErrorWithTheFixedMessageOnly` |  | Pass |
+| 386 | `ApiErrorsTest.jsonNamesKeepsTheJavaNameWhenThereIsNoJsonName` |  | Pass |
+| 387 | `ApiErrorsTest.otherTypeMismatchKeepsSpringsOwnBadRequest` |  | Pass |
+| 388 | `ApiErrorsTest.notFoundIsNotFound` |  | Pass |
+| 389 | `ApiErrorsTest.conflictIsConflict` |  | Pass |
+| 390 | `ApiKeyAuthenticatorTest.applicationDoesNotStartWithABlankConfiguredKey` |  | Pass |
+| 391 | `ApiKeyAuthenticatorTest.missingKeyIsRejected` |  | Pass |
+| 392 | `ApiKeyAuthenticatorTest.wrongKeyIsRejected` |  | Pass |
+| 393 | `ApiKeyAuthenticatorTest.keyThatOnlyStartsLikeTheRightOneIsRejected` |  | Pass |
+| 394 | `ApiKeyAuthenticatorTest.rightKeyIsAccepted` |  | Pass |
+| 395 | `ApiKeyAuthenticatorTest.emptyKeyIsRejected` |  | Pass |
+| 396 | `AuthFilterTest.rightKeyAndOpenPathsPass` |  | Pass |
+| 397 | `AuthFilterTest.wrongOrMissingKeyNeverReachesTheChain` |  | Pass |
+
+## API tests still to write
+
+| S. No | Test method name | Description | Status |
+|---|---|---|---|
+| 398 | `uploads › the same retry and 4xx rules on YouTube and LinkedIn` | Retry and 4xx cases so far run on Instagram only; LinkedIn publish rule is covered | Pending |
+| 399 | `uploads › idle pooled connection closed by the server` | The Apache stale-connection check needs a small TCP proxy in front of the mock (the current test only proves a new connection works) | Pending |
+| 400 | `uploads › Instagram get of an unknown id` | Status the caller sees (502 today; api.md says the platform's own status): to settle | TBD |
+| 401 | `uploads › file on LocalStack` | Needs LOCALSTACK_AUTH_TOKEN | TBD |
+| 402 | `uploads › a real 100 MB file` | Run with LocalStack | TBD |
+
+## Unit tests still to write
+
+| S. No | Test method name | Description | Status |
+|---|---|---|---|
+| 403 | `UploadWorker structural` | The worker knows no platform (no platform import) | Pending |
+| 404 | `HttpClientConfig one pool` | One pool behind both RestClients (private wiring) | TBD |
 
 ## Multi-replica and kill tests (run.sh postgres --replicas 3)
 
 | S. No | Test method name | Description | Status |
 |---|---|---|---|
-| 95 | `replicas › 100 uploads at once` | All PUBLISHED, each post seen once | Pending |
-| 96 | `replicas › 1,000 uploads` | All PUBLISHED, exactly once; time reported | Pending |
-| 97 | `replicas › kill during a file send` | Another replica resumes; one video; SHA-256 matches | Pending |
-| 98 | `replicas › kill after Instagram publish (complete-then-hold)` | No second post; PUBLISHED with empty post_id | Pending |
-| 99 | `replicas › kill after LinkedIn publish` | FAILED with the interrupted message; one post | Pending |
-| 100 | `replicas › kill on YouTube's last piece` | Same video; one video | Pending |
-| 101 | `replicas › all replicas stopped, then started` | Every upload carries on | Pending |
-| 102 | `replicas › two uploads for one account` | One step at a time | Pending |
-| 103 | `replicas › kill while holding a row` | Taken only after the hold ends | Pending |
-| 104 | `replicas › a long step on one replica` | Hold extended; no other replica takes the row | Pending |
+| 405 | `replicas › 100 uploads at once` | All PUBLISHED, each post seen once | Pending |
+| 406 | `replicas › 1,000 uploads` | All PUBLISHED, exactly once; time reported | Pending |
+| 407 | `replicas › kill during a file send` | Another replica resumes; one video; SHA-256 matches | Pending |
+| 408 | `replicas › kill after Instagram publish (complete-then-hold)` | No second post; PUBLISHED with empty post_id | Pending |
+| 409 | `replicas › kill after LinkedIn publish` | FAILED with the interrupted message; one post | Pending |
+| 410 | `replicas › kill on YouTube's last piece` | Same video; one video | Pending |
+| 411 | `replicas › all replicas stopped, then started` | Every upload carries on | Pending |
+| 412 | `replicas › two uploads for one account` | One step at a time | Pending |
+| 413 | `replicas › kill while holding a row` | Taken only after the hold ends | Pending |
+| 414 | `replicas › a long step on one replica` | Hold extended; no other replica takes the row | Pending |
 
 ## Database variants (same API suite)
 
 | S. No | Test method name | Description | Status |
 |---|---|---|---|
-| 105 | `api suite on PostgreSQL` | run.sh postgresql: the whole API suite | Pending |
-| 106 | `api suite on MySQL` | run.sh mysql: the whole API suite | Pending |
-
-## Unit tests still to write (docs/lld.md#unit-tests)
-
-| S. No | Test method name | Description | Status |
-|---|---|---|---|
-| 107 | `ApiKeyAuthenticator` | Right, wrong, missing, empty key; no start without APP_API_KEY | Pending |
-| 108 | `Definitions` | Keys, post types and operations per platform | Pending |
-| 109 | `PlatformRepository / AccountRepository` | Encrypted tokens; same account updates one row | Pending |
-| 110 | `PlatformClientFactory` | Client kept; rebuilt after updated_at changes | Pending |
-| 111 | `HttpClientConfig` | Pool sizes, timeouts, no automatic retries, stale connection replaced | Pending |
-| 112 | `ApiErrors` | Each exception to its status; 500 has the fixed message | Pending |
-| 113 | `Log masking` | Tokens, secrets and codes never in a log line | Pending |
-| 114 | `UploadServiceImpl` | Account checks; row saved ACCEPTED; get returns post_id and permalink | Pending |
-| 115 | `InstagramRequestValidator / YouTubeRequestValidator / LinkedInRequestValidator` | Required fields and HTTPS rules per type | Pending |
-| 116 | `UploadRepositoryImpl` | One claim winner; lease skipped; account ID always required | Pending |
-| 117 | `Platform upload repositories` | Own table only; cascade delete | Pending |
-| 118 | `UploadWorker` | Step per status; retry; slot limit; one step per account | Pending |
-| 119 | `RetryPolicy` | 10 s, 30 s, 90 s, 4.5 min, 13.5 min, then fail | Pending |
-| 120 | `InstagramUploader` | Calls, crash recovery, 4xx and 5xx | Pending |
-| 121 | `YouTubeUploader` | Start, pieces, resume, cover | Pending |
-| 122 | `LinkedInUploader` | Files, ETags, restart, never repeat the post call | Pending |
-| 123 | `FileSource` | Size probes, byte ranges, redirects, HEAD-refusing links, no-size rejected | Pending |
-| 124 | `PostService classes (get, change, delete)` | Right call and token; no upload row | Pending |
-| 125 | `UploadError` | Sources, no stack trace, size limits, valid JSON | Pending |
-| 126 | `UploadContexts` | Token renewed 2 minutes before expiry and saved | Pending |
-| 127 | `RequestFields` | link, exactlyOne, requireText | Pending |
-
-## Manual checks before a release
-
-| S. No | Test method name | Description | Status |
-|---|---|---|---|
-| 128 | `one real upload to YouTube` | Done by hand by the owner, after QA passes (YouTube) | TBD |
-| 129 | `one real upload to LinkedIn` | Done by hand by the owner, after QA passes (LinkedIn) | TBD |
-| 130 | `one real upload to Instagram` | Done by hand by the owner, after QA passes (Instagram) | TBD |
-| 131 | `UI against the real backend` | Uploads, Accounts, Developers pages and the phone layout looked at in a browser | Pending |
+| 415 | `api suite on PostgreSQL` | run.sh postgresql: the whole API suite | Pending |
+| 416 | `api suite on MySQL` | run.sh mysql: the whole API suite | Pending |
 
 ## MCP tests (docs/mcp.md, design for review)
 
 | S. No | Test method name | Description | Status |
 |---|---|---|---|
-| 132 | `mcp › tools/list` | The 24 tools, each with a description, its fields and its annotations | TBD |
-| 133 | `mcp › no key` | A call without `X-API-Key` is 401 | TBD |
-| 134 | `mcp › one post tool per platform` | Reaches PUBLISHED on the mock | TBD |
-| 135 | `mcp › errors` | An EXPIRED account and a bad field give isError true | TBD |
-| 136 | `mcp › tool unit tests` | Each tool builds the same body as the REST call | TBD |
+| 417 | `mcp › tools/list` | The 24 tools, each with a description, its fields and its annotations | TBD |
+| 418 | `mcp › no key` | A call without X-API-Key is 401 | TBD |
+| 419 | `mcp › one post tool per platform` | Reaches PUBLISHED on the mock | TBD |
+| 420 | `mcp › errors` | An EXPIRED account and a bad field give isError true | TBD |
+| 421 | `mcp › tool unit tests` | Each tool builds the same body as the REST call | TBD |
+
+## Manual checks before a release
+
+| S. No | Test method name | Description | Status |
+|---|---|---|---|
+| 422 | `one real upload to YouTube` | Done by hand by the owner, after QA passes | TBD |
+| 423 | `one real upload to LinkedIn` | Done by hand by the owner, after QA passes | TBD |
+| 424 | `one real upload to Instagram` | Done by hand by the owner, after QA passes | TBD |
+| 425 | `UI against the real backend` | Uploads, Accounts, Developers pages and the phone layout looked at in a browser | Pending |

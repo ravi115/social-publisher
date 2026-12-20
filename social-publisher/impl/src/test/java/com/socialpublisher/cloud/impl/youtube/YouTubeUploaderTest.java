@@ -61,7 +61,7 @@ class YouTubeUploaderTest {
     private final UploadContext context = new UploadContext(account, registration, tokens);
     // chunk_mb 0 is raised to the 256 KB minimum, so a small file still needs several pieces
     private final YouTubeUploader uploader = new YouTubeUploader(data, clients, files,
-            new UploadProperties(null, 10, null, null, 0, null, null));
+            new UploadProperties(null, 10, null, null, 0, null, null, null));
 
     YouTubeUploaderTest() {
         when(clients.youtube(registration)).thenReturn(client);

@@ -40,8 +40,8 @@ class UploadWorkerTest {
     private UploadWorker worker;
 
     private UploadWorker worker(int maxConcurrent, PlatformUploader... uploaders) {
-        UploadProperties properties = new UploadProperties(null, null, maxConcurrent, null, null, null, null);
-        worker = new UploadWorker(uploads, contexts, new RetryPolicy(), properties, List.of(uploaders));
+        UploadProperties properties = new UploadProperties(null, null, maxConcurrent, null, null, null, null, null);
+        worker = new UploadWorker(uploads, contexts, new RetryPolicy(new UploadProperties(null, null, null, null, null, null, null, null)), properties, List.of(uploaders));
         return worker;
     }
 

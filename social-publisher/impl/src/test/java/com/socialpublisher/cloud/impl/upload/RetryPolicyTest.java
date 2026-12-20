@@ -2,11 +2,12 @@ package com.socialpublisher.cloud.impl.upload;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.socialpublisher.cloud.impl.config.UploadProperties;
 import java.time.Duration;
 import org.junit.jupiter.api.Test;
 
 class RetryPolicyTest {
-    private final RetryPolicy policy = new RetryPolicy();
+    private final RetryPolicy policy = new RetryPolicy(new UploadProperties(null, null, null, null, null, null, null, null));
 
     @Test
     void delaysAreTenThirtyNinetySecondsThenFourAndAHalfThenThirteenAndAHalfMinutes() {
