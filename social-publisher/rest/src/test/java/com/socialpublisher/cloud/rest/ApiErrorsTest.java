@@ -63,14 +63,21 @@ class ApiErrorsTest {
     }
 
     @Test
-    void platformFailureIsBadGatewayWithSourceAndPlatformStatus() {
+    void platformRefusalKeepsThePlatformsOwnStatus() {
         JsonMapper json = JsonMapper.builder().build();
         var body = json.readTree("{\"error\":{\"message\":\"Invalid token\",\"code\":190}}");
         ProblemDetail p = errors.platformCall(new PlatformCallException("call failed", null, 400, body,
                 "Invalid token", false));
-        assertThat(p.getStatus()).isEqualTo(502);
+        assertThat(p.getStatus()).isEqualTo(400);
         assertThat(p.getProperties()).containsEntry("source", "PLATFORM").containsEntry("platform_status", 400);
         assertThat(p.getProperties()).containsKey("platform_error");
+    }
+
+    @Test
+    void platformServerErrorIsBadGateway() {
+        ProblemDetail p = errors.platformCall(new PlatformCallException("call failed", null, 503, null, "down", false));
+        assertThat(p.getStatus()).isEqualTo(502);
+        assertThat(p.getProperties()).containsEntry("platform_status", 503);
     }
 
     @Test

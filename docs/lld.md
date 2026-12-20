@@ -1090,7 +1090,7 @@ Done by each platform's `RequestValidator` before the row is saved. Only what we
 | `spring.datasource.hikari.maximum-pool-size` | 10 | The one database pool |
 
 **Access token.** The platform's access token for the account; `UploadContexts` renews it with the refresh token (`PlatformClient.refresh`, YouTube only) when it expires within 2 minutes, then saves it.
-**Errors.** A platform refusal on a direct call is `502`; a bad request is `400` naming the fields as the caller wrote them.
+**Errors.** A platform refusal (4xx) on a direct call comes back with the platform's own status and message, no answer or a platform 5xx is `502`; a bad request is `400` naming the fields as the caller wrote them.
 **Linkage errors.** A step that dies on one is stored as `FAILED` with a fixed message, never left held.
 **Tests.** `FEATURES=classpath:features/<path>.feature ./api-test/run.sh` runs one feature.
 

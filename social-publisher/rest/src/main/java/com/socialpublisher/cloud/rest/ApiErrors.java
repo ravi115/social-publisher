@@ -57,7 +57,10 @@ public class ApiErrors extends ResponseEntityExceptionHandler {
     ProblemDetail platformCall(PlatformCallException e) {
         log.warn("Platform call failed", e);
         UploadError error = UploadError.of(e);
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_GATEWAY, error.detail());
+        // A platform refusal (4xx) goes back with the platform's own status; no answer or a platform 5xx is 502.
+        int own = e.platformStatus();
+        HttpStatusCode status = own >= 400 && own < 500 && own != 429 ? HttpStatusCode.valueOf(own) : HttpStatus.BAD_GATEWAY;
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, error.detail());
         problem.setProperty("source", error.source().name());
         if (error.status() > 0) {
             problem.setProperty("platform_status", error.status());

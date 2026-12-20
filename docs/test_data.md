@@ -440,18 +440,18 @@ Last full run: 2026-12-19. Unit, mock and database tests and the API suite on H2
 
 | S. No | Test method name | Description | Status |
 |---|---|---|---|
-| 398 | `uploads › the same retry and 4xx rules on YouTube and LinkedIn` | Retry and 4xx cases so far run on Instagram only; LinkedIn publish rule is covered | Pending |
-| 399 | `uploads › idle pooled connection closed by the server` | The Apache stale-connection check needs a small TCP proxy in front of the mock (the current test only proves a new connection works) | Pending |
-| 400 | `uploads › Instagram get of an unknown id` | Status the caller sees (502 today; api.md says the platform's own status): to settle | TBD |
+| 398 | `uploads › the same retry and 4xx rules on YouTube and LinkedIn` | 5xx twice then success, 5xx six times FAILED, 4xx FAILED at once: on YouTube (start, piece) and LinkedIn (init, post) | Pass |
+| 399 | `uploads › idle pooled connection closed by the server` | A connection the server closed while idle is replaced before use (local socket server) | Pass |
+| 400 | `uploads › Instagram get of an unknown id` | The platform's own status and message come back (400) | Pass |
 | 401 | `uploads › file on LocalStack` | Image 4.14.0, no token needed | Pass |
-| 402 | `uploads › a real 100 MB file` | Run with LocalStack | TBD |
+| 402 | `uploads › a real 100 MB file` | Run with LocalStack | Pass |
 
 ## Unit tests still to write
 
 | S. No | Test method name | Description | Status |
 |---|---|---|---|
-| 403 | `UploadWorker structural` | The worker knows no platform (no platform import) | Pending |
-| 404 | `HttpClientConfig one pool` | One pool behind both RestClients (private wiring) | TBD |
+| 403 | `UploadWorker structural` | The worker knows no platform (no platform import) | Pass |
+| 404 | `HttpClientConfig one pool` | One pool behind both RestClients (private wiring) | Pass |
 
 ## Multi-replica and kill tests (run.sh postgres --replicas 3)
 

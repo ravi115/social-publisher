@@ -34,3 +34,13 @@ Feature: Instagram get a post by its id
     When method get
     Then status 200
     And match response.total == 0
+
+  Scenario: an unknown id comes back with the platform's own status and message
+    Given url baseUrl
+    And path 'api', 'accounts', accountId, 'instagram', 'posts', '999999999999'
+    And headers auth
+    When method get
+    Then status 400
+    And match response.source == 'PLATFORM'
+    And match response.platform_status == 400
+    And match response.detail contains 'does not exist'
