@@ -443,7 +443,7 @@ Last full run: 2026-12-19. Unit, mock and database tests and the API suite on H2
 | 398 | `uploads › the same retry and 4xx rules on YouTube and LinkedIn` | Retry and 4xx cases so far run on Instagram only; LinkedIn publish rule is covered | Pending |
 | 399 | `uploads › idle pooled connection closed by the server` | The Apache stale-connection check needs a small TCP proxy in front of the mock (the current test only proves a new connection works) | Pending |
 | 400 | `uploads › Instagram get of an unknown id` | Status the caller sees (502 today; api.md says the platform's own status): to settle | TBD |
-| 401 | `uploads › file on LocalStack` | Needs LOCALSTACK_AUTH_TOKEN | TBD |
+| 401 | `uploads › file on LocalStack` | Image 4.14.0, no token needed | Pass |
 | 402 | `uploads › a real 100 MB file` | Run with LocalStack | TBD |
 
 ## Unit tests still to write

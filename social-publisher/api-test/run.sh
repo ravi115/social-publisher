@@ -7,9 +7,9 @@
 #   postgres     database sp_qa on the existing container local-postgres, dropped afterwards
 #   mysql        database sp_qa on local-mysql (started here if missing), dropped afterwards
 #   --replicas N start sp-qa-1 .. sp-qa-N on one database (default 1); needs postgres or mysql when N > 1
-#   --no-localstack  run without LocalStack (no S3 test files); without this flag LOCALSTACK_AUTH_TOKEN must be set
+#   --no-localstack  run without LocalStack (no S3 test files)
 #
-# Environment: FEATURES (a comma list such as classpath:features/linkedin, default all), SP_IMAGE (default social-publisher:local), LOCALSTACK_AUTH_TOKEN (never printed, never written to a file),
+# Environment: FEATURES (a comma list such as classpath:features/linkedin, default all), SP_IMAGE (default social-publisher:local),
 #              S3_ENDPOINT (the S3 address the replicas use; default http://local-localstack:4566), MOCK_PORT (default 9099),
 #              RUN_ID (a short name for a parallel run: containers sp-qa-<id>-N, database sp_qa_<id>; give each parallel run its own MOCK_PORT and FIRST_PORT).
 #
@@ -51,11 +51,6 @@ done
 case $replicas in ''|*[!0-9]*|0) echo "--replicas needs a number of 1 or more" >&2; exit 2 ;; esac
 if [ "$db" = h2 ] && [ "$replicas" -gt 1 ]; then
   echo "H2 is in memory and cannot be shared by $replicas replicas: use postgres or mysql" >&2; exit 2
-fi
-if [ "$use_localstack" = 1 ] && [ -z "${LOCALSTACK_AUTH_TOKEN:-}" ]; then
-  echo "LOCALSTACK_AUTH_TOKEN is not set. LocalStack's current image needs an account token." >&2
-  echo "Set it in the environment, or pass --no-localstack to run without the S3 test files." >&2
-  exit 2
 fi
 docker image inspect "$IMAGE" >/dev/null 2>&1 || { echo "image $IMAGE not found: build it first (or set SP_IMAGE)" >&2; exit 2; }
 if (exec 3<>"/dev/tcp/127.0.0.1/$MOCK_PORT") 2>/dev/null; then
@@ -141,12 +136,12 @@ fi
 if [ "$use_localstack" = 1 ]; then
   if ! ensure_running local-localstack; then
     say "creating local-localstack in $STACK"
-    # -e NAME without a value passes the token from this environment: it is not on the command line.
+    # 4.14.0 is the last image that starts without an account or token.
     docker run -d --name local-localstack --restart unless-stopped \
       --label "com.docker.compose.project=$STACK" --label "com.docker.compose.service=localstack" \
       --network "$NET" -p 127.0.0.1:4566:4566 \
-      -e LOCALSTACK_AUTH_TOKEN -e SERVICES=s3 -e S3_SKIP_SIGNATURE_VALIDATION=0 \
-      localstack/localstack:latest >/dev/null
+      -e SERVICES=s3 -e S3_SKIP_SIGNATURE_VALIDATION=0 \
+      localstack/localstack:4.14.0 >/dev/null
   elif ! docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' local-localstack | grep -qx 'S3_SKIP_SIGNATURE_VALIDATION=0'; then
     say "WARNING: local-localstack was created without S3_SKIP_SIGNATURE_VALIDATION=0, so a wrong link would pass. Recreate it."
   fi

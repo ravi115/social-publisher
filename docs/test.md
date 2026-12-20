@@ -107,7 +107,7 @@ Our service reads the caller's file from a link, so a test needs a link that beh
 - **Signature checking is turned on** (`S3_SKIP_SIGNATURE_VALIDATION=0`). By default LocalStack skips it, and then a wrong link would pass.
 - **Links are signed for `local-localstack:4566`**, the name the QA replicas use, not for `localhost`. The signature covers the host, so a link made for `localhost` would be refused when the replica uses it. Signing needs no network, so the test runner can do it.
 - **Test files:** a 1 KB file, a 5 MB image, a 40 MB file (two pieces of 32 MB), a 100 MB file (a document in one request, a video in many parts). Their SHA-256 is written down when they are made; the mock compares it with what it received, so a piece that is missing, doubled or out of order is caught.
-- **The licence:** LocalStack's free community image is no longer maintained; the current image needs an account and an auth token (`LOCALSTACK_AUTH_TOKEN`, read from the environment, never committed). This repository is public, so someone who clones it needs their own token, or runs another S3 emulator: the address is `S3_ENDPOINT` in `run.sh`, not in the code. To be re-checked when the stack is set up.
+- **The licence:** the test image is pinned to `localstack/localstack:4.14.0`, the last one that starts without an account or token; newer images need an auth token.
 - Odd hosts (answers `200` to a range, no size) cannot be made with real S3, so the mock serves those ([below](#the-mock-platform)).
 
 ### How a QA run goes
