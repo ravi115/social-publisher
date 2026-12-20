@@ -532,7 +532,8 @@ The same image runs in two environments, chosen by the Spring profile (`SPRING_P
 | Database | `DB_URL`; default H2 file in `/data` | `DB_URL` of its own throwaway PostgreSQL or MySQL container; without one, in-memory H2 (`jdbc:h2:mem:qa`), so QA can never open a production database file |
 | Platform URLs | The real ones | The Karate mock (`APP_<PLATFORM>_*_URL`) |
 | Files | The caller's real links | Links on LocalStack S3, or on the mock |
-| `app.uploads.*` timers | Defaults | A few seconds: `poll-seconds` 1, `check-seconds` 1, `lease-seconds` 6 |
+| `app.uploads.*` timers | Defaults | A few seconds: `poll-seconds` 1, `check-seconds` 1, `lease-seconds` 6; `chunk-mb` 1 so a part is small |
+| `app.uploads.require-https` | `true`: a file link must be `https` | `false`: the mock and LocalStack serve `http` |
 | Keys | The owner's | Throwaway test keys, never the owner's |
 | Log level | `INFO` | `DEBUG` for `com.socialpublisher` |
 
@@ -809,7 +810,7 @@ classDiagram
   class PlatformUploader {
     <<interface>>
     +platform() PlatformType
-    +step(Upload upload, TokenSet tokens) StepResult
+    +step(Upload upload, UploadContext context) StepResult
     +result(Upload upload) Optional~UploadResult~
   }
   class InstagramUploader {
@@ -938,7 +939,8 @@ If the cover fails, the upload is `FAILED` but `post_id` is still set: the video
 | `ACCEPTED` | From the request, list the files the post needs and ask LinkedIn for an upload address for each one that has none. Save `files`. Next: `PROCESSING`, `FILES`. No files (text, poll, reshare): straight to `PUBLISHING` | Ask again for the ones not saved; an address that is never used is harmless |
 | `PROCESSING`, `FILES` | Send the next file that is not `done` (an image or document in one request, a video in parts of at most `chunk-mb`, saving each part's ETag). After the last part of a video: finish the upload, send the cover and captions. Next: `WAIT` for a video, otherwise `PUBLISHING` | Send again from the first part not saved: the same bytes to the same address are harmless |
 | `PROCESSING`, `WAIT` | `GET` the video. `AVAILABLE`: `PUBLISHING`. `PROCESSING_FAILED`: `FAILED`. Else look again in `check-seconds` | Nothing is lost |
-| `PUBLISHING` | Save the status first, then `POST /rest/posts` (author and `lifecycleState` added, file URNs put in `content`). Save `post_urn` from `x-restli-id` and `permalink`. `PUBLISHED` | Not sent again. See [the crash case](#a-crash-while-posting) |
+| `PUBLISHING`, `POST` | Save `step` `POSTING` first, then `POST /rest/posts` (author and `lifecycleState` added, file URNs put in `content`). Save `post_urn` from `x-restli-id` and `permalink`. `PUBLISHED` | Not sent again. See [the crash case](#a-crash-while-posting) |
+| `PUBLISHING`, `POSTING` | Found on a later pass: the call may have gone out. `FAILED` with the interrupted-posting message; never sent again | The same |
 
 #### A crash while posting
 The only risky moment is the one call that makes the post. Take it in order:
@@ -1082,8 +1084,11 @@ Done by each platform's `RequestValidator` before the row is saved. Only what we
 | `app.http.connect-timeout-seconds` | 10 | Opening a connection |
 | `app.http.api-timeout-seconds` | 60 | An API call with no answer for this long is a timeout |
 | `app.uploads.transfer-timeout-seconds` | 1200 | A file piece with no bytes for this long is a timeout |
+| `app.uploads.require-https` | true | A file link must be `https` (false only in `qa`) |
 | `app.uploads.chunk-mb` | 32 | Most file bytes one step sends (YouTube and LinkedIn video). A crash loses at most this much |
 | `spring.datasource.hikari.maximum-pool-size` | 10 | The one database pool |
+
+**Context and tokens.** A step gets an `UploadContext` (account, platform registration, tokens). `UploadContexts` renews the access token through `PlatformClient.refresh` when it expires within 2 minutes, and saves it. **Files.** `FileSource` uses Apache HttpClient directly: a ranged read, up to 5 redirects followed by itself, and closing a partial read aborts the connection instead of draining it. **Errors.** A platform refusal reaches the caller of a direct call as `502` with `source`, `platform_status` and `platform_error`; a bad request answers `400` naming the fields by the caller's JSON names. A step that dies on a linkage error is stored as `FAILED` with a fixed message, never left held. **Tests.** `FEATURES=classpath:features/<path>.feature ./api-test/run.sh` runs one feature.
 
 Meta's guide suggests checking a container once a minute; 10 seconds worked in the test on 2026-12-19, and the value is configurable. If a hold is ever lost while a step is sending, a second replica may repeat that piece; for YouTube and LinkedIn that is the same bytes to the same place, so it does no harm.
 
