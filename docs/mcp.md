@@ -32,7 +32,7 @@ or in `.mcp.json`:
 Locally Caddy uses its own certificate; if the client refuses it, use `http://localhost:8080/social-publisher/mcp`.
 
 ## What is exposed
-Only what is needed to upload and manage posts on the three platforms: 24 tools.
+Only what is needed to upload and manage posts on the three platforms: 24 tools, and a 25th when file storage is set up.
 
 | Not exposed | Why |
 |---|---|
@@ -45,7 +45,7 @@ Only what is needed to upload and manage posts on the three platforms: 24 tools.
 - **`extra`** (object, optional) on every upload and change tool: any other field the platform's API takes, passed unchanged. It cannot replace a field we set.
 - **Uploads are asynchronous.** A post tool answers `{upload_id, status}` at once; call `get_upload` until `PUBLISHED` or `FAILED` (a reel takes about a minute, a long video longer).
 - **Posting twice posts twice.** There is no duplicate check; do not repeat a post tool after an answer.
-- **Files are public HTTPS links** that answer a plain `GET` and give the file's size.
+- **Files are public HTTPS links** that answer a plain `GET` and give the file's size; `create_file_links` makes one on your own bucket.
 - **Errors** are a tool result with `isError: true` and the REST error body (`source`, `status`, `detail`, `platform_error`); nothing is hidden or reworded.
 - **Annotations** tell the client what is safe: `readOnlyHint` on get and list, `destructiveHint` on delete, `idempotentHint` on change.
 - **The descriptions are for the model**: what it does, what is required, the platform's limits in one line, and the safe way to use it.
@@ -58,6 +58,13 @@ Only what is needed to upload and manage posts on the three platforms: 24 tools.
 | `list_accounts` | Lists the connected accounts with their `account_id`, platform, name and status (`CONNECTED` or `EXPIRED`). Call it first: every other tool needs an `account_id`. An `EXPIRED` account must be reconnected in the UI. | `platform` (optional filter) |
 | `get_upload` | Status of one upload: `ACCEPTED`, `PROCESSING`, `PUBLISHING`, `PUBLISHED` or `FAILED`. When `PUBLISHED` it has `post_id` and `permalink`; when `FAILED` it has `error`. Poll every few seconds. | `account_id`, `upload_id` |
 | `list_uploads` | Lists an account's uploads, newest first. Use it to find an upload whose `upload_id` was lost. | `account_id`, `status`, `platform`, `post_type`, `page`, `size` (at most 200) |
+
+### Files (optional)
+| Tool | Description (what the model reads) | Fields |
+|---|---|---|
+| `create_file_links` | Gives a link to upload a file and a link to read it. `PUT` the bytes to `upload_url` with `upload_headers`, then use `file_url` as `video_url`, `image_url` and so on in a post tool. A link works 60 minutes to upload, 24 hours to read; one `PUT` takes up to 5 GB. | `file_name`, `content_type`, `expires_minutes` |
+
+The tool exists only when `APP_STORAGE_*` is set ([file links](api.md#file-links)); otherwise it is not in `tools/list`.
 
 ### Instagram
 | Tool | Description (what the model reads) |
@@ -143,4 +150,5 @@ We set `author` and `lifecycleState`; the caller never sends them. `post_id` is 
 
 ## Tests
 - **Unit:** each tool maps its fields to the same body the REST call builds and calls the same service; the descriptions are present and none is empty.
-- **API (Karate, real image):** `tools/list` returns the 24 tools with their annotations; a call without the key is `401`; one post tool per platform reaches `PUBLISHED` on the mock; an `EXPIRED` account and a bad field give `isError: true`.
+- **API (Karate, real image):** `tools/list` returns the 24 tools (25 with storage set) with their annotations; a call without the key is `401`; one post tool per platform reaches `PUBLISHED` on the mock; an `EXPIRED` account and a bad field give `isError: true`.
+- **File links:** on LocalStack S3 the call returns two links; a `PUT` to `upload_url` and a `GET` of `file_url` give the same bytes (SHA-256); without storage the REST call is `503` and the tool is absent.

@@ -28,6 +28,8 @@ For `localhost`, Caddy makes its own certificate, so the browser warns once. For
 | `SPRING_PROFILES_ACTIVE` | no | `prod` (default) or `qa`; see [environments](test.md#environments). Production never uses `qa` |
 | `APP_UI_URL` | no | Where the browser goes after sign-in; default: the root of that address |
 | `DB_URL`, `DB_USER`, `DB_PASSWORD` | no | External database; default is H2 in `/data` |
+| `APP_STORAGE_BUCKET`, `APP_STORAGE_ACCESS_KEY`, `APP_STORAGE_SECRET_KEY` | no | Turn on [file links](api.md#file-links): an S3 or R2 bucket and a key that may read and write it only |
+| `APP_STORAGE_ENDPOINT`, `APP_STORAGE_REGION` | no | For R2 `https://<account id>.r2.cloudflarestorage.com` and `auto`; for S3 leave the endpoint out and give the region |
 | `SITE_ADDRESS` (UI) | no | Address the UI serves; default `https://localhost` |
 | `API_UPSTREAM` (UI) | no | Where the API is; default `social-publisher:8080` |
 

@@ -16,6 +16,8 @@ tags:
   description: Sign-in with a platform
 - name: Upload
   description: Status and list of uploads, for every platform
+- name: Files
+  description: Optional links to put a file on the owner's S3 or R2 bucket
 - name: Instagram
   description: Post to Instagram and read posts
 - name: YouTube
@@ -257,6 +259,26 @@ paths:
               schema: { $ref: '#/components/schemas/UploadResponse' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/ServerError' }
+  /api/files/links:
+    post:
+      tags: [Files]
+      operationId: createFileLinks
+      summary: A link to upload a file to the bucket and a link a platform can read it from
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FileLinksRequest' }
+      responses:
+        '200':
+          description: The two links
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FileLinks' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '503': { $ref: '#/components/responses/Unavailable' }
         '500': { $ref: '#/components/responses/ServerError' }
   /api/accounts/{id}/instagram/reels:
     parameters:
@@ -734,6 +756,23 @@ components:
     UploadStatus:
       type: string
       enum: [ACCEPTED, PROCESSING, PUBLISHING, PUBLISHED, FAILED]
+    FileLinksRequest:
+      type: object
+      required: [file_name]
+      properties:
+        file_name: { type: string, maxLength: 200 }
+        content_type: { type: string }
+        expires_minutes: { type: integer, minimum: 1, maximum: 10080, default: 1440 }
+    FileLinks:
+      type: object
+      required: [key, upload_url, upload_expires_at, file_url, file_expires_at]
+      properties:
+        key: { type: string }
+        upload_url: { type: string, format: uri }
+        upload_headers: { type: object, additionalProperties: { type: string } }
+        upload_expires_at: { type: string, format: date-time }
+        file_url: { type: string, format: uri }
+        file_expires_at: { type: string, format: date-time }
     UploadAccepted:
       type: object
       required: [upload_id, status]
@@ -1032,7 +1071,7 @@ components:
       description: The platform did not answer, or refused; its own status and message are returned
       content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
     Unavailable:
-      description: The platform is disabled; detail is its message
+      description: The platform is disabled, or file storage is not set up; detail says which
       content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
     ServerError:
       description: Unexpected error

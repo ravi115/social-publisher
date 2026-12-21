@@ -263,7 +263,7 @@ A separate container ([Docker](docker.md)) serves the UI at `/` and passes `/soc
 - The request body is the **platform's own fields, unchanged**. The only fields we add are the links to files (`video_url`, `image_url`, ...), because the caller cannot send us a file. Any option the platform supports works without a code change.
 - We check only what we need to call the platform: the account exists, belongs to this platform and is `CONNECTED`, the platform is enabled, and the fields that name the files are present.
 - Everything else (file size, shape, text length, quota, permissions) is decided by the platform. Its error is returned as it is, so the caller sees what to fix.
-- We do not host files. The caller sends public HTTPS links. For Instagram the platform fetches the file itself. For YouTube and LinkedIn **we** read the file from the link and pass it on without storing it, so the link must answer a plain `GET` and give the file's size. Any host works: S3, Cloudflare R2, a CDN, your own server. A host that also supports `Range` makes a resumed upload faster.
+- We do not host files. The caller sends public HTTPS links. For Instagram the platform fetches the file itself. For YouTube and LinkedIn **we** read the file from the link and pass it on without storing it, so the link must answer a plain `GET` and give the file's size. Any host works: S3, Cloudflare R2, a CDN, your own server ([file links](#file-links) can sign one for you). A host that also supports `Range` makes a resumed upload faster.
 - We do not check for duplicates. The same request sent twice is two posts, as on the platform itself.
 
 | Platform | Upload | Get | Change | Delete |
@@ -384,6 +384,23 @@ Errors that happen while an upload runs are not returned by the `POST`; they app
 ```json
 { "upload_id": "5d0c6a2e-8f3b-4c19-9a47-1e2f3a4b5c6d", "status": "ACCEPTED" }
 ```
+
+## File links
+**Optional.** Gives the caller a link to put a file on the owner's own S3 or Cloudflare R2 bucket, and a link a platform can read it from. Without `APP_STORAGE_*` ([docker](docker.md)) the call answers `503`.
+
+```http
+POST /api/files/links
+{ "file_name": "reel.mp4", "content_type": "video/mp4", "expires_minutes": 1440 }
+```
+`file_name` is required; `content_type` is sent back as the header the upload must carry; `expires_minutes` is how long `file_url` works (default 1440, at most 10080).
+```json
+{ "key": "uploads/3f2a.../reel.mp4", "upload_url": "https://...", "upload_headers": { "Content-Type": "video/mp4" },
+  "upload_expires_at": "2026-12-21T10:15:00Z", "file_url": "https://...", "file_expires_at": "2026-12-22T09:15:00Z" }
+```
+- **Use:** `PUT` the bytes to `upload_url` with `upload_headers`, then send `file_url` as `video_url`, `image_url` and so on. One `PUT` takes up to 5 GB.
+- **Links:** both are signed locally for one key under a random prefix (nothing is overwritten or guessable); `upload_url` works 60 minutes.
+- **Bytes:** they go from the caller to the bucket, never through us; we store and delete nothing, so set an expiry rule on the bucket.
+- **Errors:** `400` for a bad name or time, `503` when storage is not set up.
 
 ## Instagram operations
 
