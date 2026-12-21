@@ -263,7 +263,7 @@ A separate container ([Docker](docker.md)) serves the UI at `/` and passes `/soc
 - The request body is the **platform's own fields, unchanged**. The only fields we add are the links to files (`video_url`, `image_url`, ...), because the caller cannot send us a file. Any option the platform supports works without a code change.
 - We check only what we need to call the platform: the account exists, belongs to this platform and is `CONNECTED`, the platform is enabled, and the fields that name the files are present.
 - Everything else (file size, shape, text length, quota, permissions) is decided by the platform. Its error is returned as it is, so the caller sees what to fix.
-- We do not host files. The caller sends public HTTPS links. For Instagram the platform fetches the file itself. For YouTube and LinkedIn **we** read the file from the link and pass it on without storing it, so the link must answer a plain `GET` and give the file's size. Any host works: S3, Cloudflare R2, a CDN, your own server ([file links](#file-links) can sign one for you). A host that also supports `Range` makes a resumed upload faster.
+- We do not host files. The caller sends public HTTPS links. For Instagram the platform fetches the file itself. For YouTube and LinkedIn **we** read the file from the link and pass it on without storing it, so the link must answer a plain `GET` and give the file's size. Any host works: S3, Cloudflare R2, a CDN, your own server. A host that also supports `Range` makes a resumed upload faster.
 - We do not check for duplicates. The same request sent twice is two posts, as on the platform itself.
 
 | Platform | Upload | Get | Change | Delete |
@@ -384,49 +384,6 @@ Errors that happen while an upload runs are not returned by the `POST`; they app
 ```json
 { "upload_id": "5d0c6a2e-8f3b-4c19-9a47-1e2f3a4b5c6d", "status": "ACCEPTED" }
 ```
-
-## File links
-**Optional.** Gives the caller links to put a file on the owner's own S3 or Cloudflare R2 bucket, and a link a platform can read it from. A storage type is on when its `APP_STORAGE_<TYPE>_*` variables are set ([docker](docker.md)); with none set the calls answer `503`.
-
-```http
-POST /api/files/upload-requests
-{ "storage_type": "R2", "file_name": "reel.mp4", "content_type": "video/mp4", "size": 2612603800 }
-```
-| Field | Meaning |
-|---|---|
-| `storage_type` | `S3` or `R2`: which configured bucket gets the file. Optional when only one is configured; a type that is not configured is `400` and the answer lists the ones that are |
-| `file_name` | Required; kept in the key |
-| `content_type` | Optional; returned as the header the upload must carry |
-| `size` | Required, in bytes; decides single or multipart |
-| `expires_minutes` | How long `file_url` works; default 1440, at most 10080 |
-
-**Up to 100 MB: one `PUT`.**
-```json
-{ "storage_type": "R2", "key": "uploads/3f2a.../reel.mp4", "upload_url": "https://...", "upload_headers": { "Content-Type": "video/mp4" },
-  "upload_expires_at": "2026-12-21T11:15:00Z", "file_url": "https://...", "file_expires_at": "2026-12-22T09:15:00Z" }
-```
-`PUT` the bytes to `upload_url` with `upload_headers`; then send `file_url` as `video_url`, `image_url` and so on. Nothing more to call.
-
-**Over 100 MB: multipart.** The answer has `multipart` instead of `upload_url`:
-```json
-{ "storage_type": "R2", "key": "uploads/3f2a.../reel.mp4", "file_url": "https://...", "file_expires_at": "2026-12-22T09:15:00Z",
-  "multipart": { "upload_id": "...", "part_size": 104857600, "upload_expires_at": "2026-12-21T11:15:00Z",
-                 "parts": [ { "part_number": 1, "url": "https://..." }, { "part_number": 2, "url": "https://..." } ] } }
-```
-`PUT` part *n* (exactly `part_size` bytes; the last is the rest) to its `url` and keep the `ETag` header of each answer; parts may go in parallel and a failed part is sent again alone. Then finish:
-```http
-POST /api/files/upload-requests/complete
-{ "storage_type": "R2", "key": "uploads/3f2a.../reel.mp4", "upload_id": "...", "parts": [ { "part_number": 1, "etag": "\"9b2c...\"" } ] }
-```
-**Response** `200` `{ "key": "...", "size": 2612603800 }`; `file_url` works from then on. A file is not readable before it is completed.
-
-- **Why multipart and not one big `PUT`:** a single `PUT` is limited to 5 GB by S3 and R2 themselves, and a failure at 4 GB sends all of it again; parts have no such limit (up to 5 TB) and resume per part.
-- **Why a second call:** the bucket's own "complete" takes an XML list of parts; ours takes JSON and then checks the file's real size against `size`. R2 cannot sign it as a link (its pre-signed URLs cover `GET`, `HEAD`, `PUT` and `DELETE`, not the `POST` that completes), so one call through us serves S3 and R2 alike.
-- **Why the bytes still skip us:** each part `PUT` goes from the caller to the bucket on its own signed link; we only start and finish the upload.
-- **Part size:** 100 MB, or more when the file would need over 10,000 parts. All parts but the last are equal, as R2 requires.
-- **Links:** signed locally for one key under a random prefix, so nothing is overwritten or guessable; upload links work 120 minutes.
-- **We store and delete nothing.** Set two rules on the bucket: delete `uploads/` after some days, and abort incomplete multipart uploads after one day.
-- **Errors:** `400` for a bad name, size, time or storage type, `404` for an unknown `upload_id`, `503` when no storage is set up.
 
 ## Instagram operations
 
