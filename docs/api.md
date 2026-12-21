@@ -421,7 +421,7 @@ POST /api/files/upload-requests/complete
 **Response** `200` `{ "key": "...", "size": 2612603800 }`; `file_url` works from then on. A file is not readable before it is completed.
 
 - **Why multipart and not one big `PUT`:** a single `PUT` is limited to 5 GB by S3 and R2 themselves, and a failure at 4 GB sends all of it again; parts have no such limit (up to 5 TB) and resume per part.
-- **Why a second call:** the bucket's own "complete" takes an XML list of parts; ours takes JSON and then checks the file's real size against `size`. (Signing the bucket's call as a link would also work and drop this call.)
+- **Why a second call:** the bucket's own "complete" takes an XML list of parts; ours takes JSON and then checks the file's real size against `size`. R2 cannot sign it as a link (its pre-signed URLs cover `GET`, `HEAD`, `PUT` and `DELETE`, not the `POST` that completes), so one call through us serves S3 and R2 alike.
 - **Why the bytes still skip us:** each part `PUT` goes from the caller to the bucket on its own signed link; we only start and finish the upload.
 - **Part size:** 100 MB, or more when the file would need over 10,000 parts. All parts but the last are equal, as R2 requires.
 - **Links:** signed locally for one key under a random prefix, so nothing is overwritten or guessable; upload links work 120 minutes.
