@@ -1,3 +1,11 @@
+// The MCP endpoint: the same service calls as the REST controllers, offered as tools.
 dependencies {
     api project(':api')
+    implementation project(':rest')
+    implementation project(':rest-base')
+    implementation libs.webmvc
+}
+
+dependencies {
+    testImplementation project(':rest')
 }

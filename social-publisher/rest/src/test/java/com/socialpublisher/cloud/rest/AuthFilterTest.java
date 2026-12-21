@@ -42,4 +42,19 @@ class AuthFilterTest {
         call("/callback/youtube", null, open);
         assertThat(open.getRequest()).isNotNull();
     }
+
+    @Test
+    void theMcpEndpointNeedsTheKeyToo() throws Exception {
+        for (String path : new String[] {"/mcp", "/mcp/instagram"}) {
+            MockFilterChain denied = new MockFilterChain();
+            assertThat(call(path, null, denied).getStatus()).isEqualTo(401);
+            assertThat(denied.getRequest()).isNull();
+            MockFilterChain allowed = new MockFilterChain();
+            call(path, "key", allowed);
+            assertThat(allowed.getRequest()).isNotNull();
+        }
+        MockFilterChain other = new MockFilterChain();
+        call("/mcpx", null, other);
+        assertThat(other.getRequest()).isNotNull();
+    }
 }

@@ -5,7 +5,6 @@ import com.socialpublisher.cloud.api.InvalidRequestException;
 import com.socialpublisher.cloud.api.NotFoundException;
 import com.socialpublisher.cloud.api.PlatformCallException;
 import com.socialpublisher.cloud.api.PlatformType;
-import com.socialpublisher.cloud.api.upload.UploadError;
 import com.socialpublisher.cloud.api.PlatformUnavailableException;
 import com.socialpublisher.cloud.rest.base.model.Platform;
 import java.util.Arrays;
@@ -28,47 +27,33 @@ import tools.jackson.databind.exc.ValueInstantiationException;
 
 @RestControllerAdvice
 public class ApiErrors extends ResponseEntityExceptionHandler {
-    static final String UNEXPECTED =
-            "Something went wrong. Please contact social publisher at social-publisher@gmail.com";
+    static final String UNEXPECTED = ProblemMapper.UNEXPECTED;
     private static final Logger log = LoggerFactory.getLogger(ApiErrors.class);
 
     @ExceptionHandler(InvalidRequestException.class)
     ProblemDetail badRequest(InvalidRequestException e) {
-        return problem(HttpStatus.BAD_REQUEST, e);
+        return ProblemMapper.of(e);
     }
 
     @ExceptionHandler(NotFoundException.class)
     ProblemDetail notFound(NotFoundException e) {
-        return problem(HttpStatus.NOT_FOUND, e);
+        return ProblemMapper.of(e);
     }
 
     @ExceptionHandler(ConflictException.class)
     ProblemDetail conflict(ConflictException e) {
-        return problem(HttpStatus.CONFLICT, e);
+        return ProblemMapper.of(e);
     }
 
     @ExceptionHandler(PlatformUnavailableException.class)
     ProblemDetail unavailable(PlatformUnavailableException e) {
-        return problem(HttpStatus.SERVICE_UNAVAILABLE, e);
+        return ProblemMapper.of(e);
     }
 
     /** A single call to a platform (get, list, change, delete) that the platform refused or did not answer. */
     @ExceptionHandler(PlatformCallException.class)
     ProblemDetail platformCall(PlatformCallException e) {
-        log.warn("Platform call failed", e);
-        UploadError error = UploadError.of(e);
-        // A platform refusal (4xx) goes back with the platform's own status; no answer or a platform 5xx is 502.
-        int own = e.platformStatus();
-        HttpStatusCode status = own >= 400 && own < 500 && own != 429 ? HttpStatusCode.valueOf(own) : HttpStatus.BAD_GATEWAY;
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, error.detail());
-        problem.setProperty("source", error.source().name());
-        if (error.status() > 0) {
-            problem.setProperty("platform_status", error.status());
-        }
-        if (!error.platformError().isEmpty()) {
-            problem.setProperty("platform_error", error.platformError());
-        }
-        return problem;
+        return ProblemMapper.of(e);
     }
 
     /** A limit on a query parameter (the generated interface is validated by method): say which one, as 400. */
@@ -85,8 +70,7 @@ public class ApiErrors extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     ProblemDetail unexpected(Exception e) {
-        log.error("Unexpected error", e);
-        return ProblemDetail.forStatusAndDetail(HttpStatus.INTERNAL_SERVER_ERROR, UNEXPECTED);
+        return ProblemMapper.of(e);
     }
 
     /** A platform name in the body that is not in the Platform enum. */
@@ -163,10 +147,5 @@ public class ApiErrors extends ResponseEntityExceptionHandler {
                 "Invalid platform type. Supported: " + String.join(", ",
                         Arrays.stream(PlatformType.values()).map(Enum::name).toList()));
         return ResponseEntity.badRequest().body(problem);
-    }
-
-    private ProblemDetail problem(HttpStatus status, RuntimeException e) {
-        log.warn("Request failed with {}", status.value(), e);
-        return ProblemDetail.forStatusAndDetail(status, e.getMessage());
     }
 }

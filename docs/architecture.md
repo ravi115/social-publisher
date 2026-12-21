@@ -28,7 +28,7 @@ Multi-module Gradle project (Java 25, Spring Boot 4.2), a WAR on Tomcat. Class-l
 | `rest` | Controllers and filters | `com.socialpublisher.cloud.rest` |
 | `api` | Service interfaces and domain types | `com.socialpublisher.cloud.api` |
 | `impl` | Services and database layer | `com.socialpublisher.cloud.impl` |
-| `mcp` | The MCP server and its tools ([mcp](mcp.md), for review) | `com.socialpublisher.cloud.mcp` |
+| `mcp` | The MCP server and its tools ([mcp](mcp.md)) | `com.socialpublisher.cloud.mcp` |
 | `social-publisher-ui` (beside `social-publisher/`) | The UI: React and TypeScript, served by Caddy in its own container | none |
 | `api-test` | [API tests](test.md) (Karate) against the running image; not part of the WAR | none |
 

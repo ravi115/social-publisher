@@ -1,17 +1,16 @@
 # MCP
 
-**Status: design, for review. No code until the owner approves.**
+**Status: built and tested.**
 
 An MCP server lets an AI client (Claude Code, Claude Desktop) upload and manage posts through tools. It is the same service as the REST API, with the same rules and the same payloads.
 
 ## What it is
 | | |
 |---|---|
-| Library | Spring AI MCP server, starter `spring-ai-starter-mcp-server-webmvc`, tools as `@McpTool` methods |
-| Transport | Streamable HTTP, **stateless** (`spring.ai.mcp.server.protocol=STATELESS`): no session, so any replica can answer any call |
+| Library | None: a small handler of the protocol (JSON-RPC over `POST`) in the module; the Spring AI starter serves one fixed list of tools, and ours depends on the registered platforms and on the endpoint |
+| Transport | Streamable HTTP, **stateless**: no session and no stream (`GET` and `DELETE` are `405`), so any replica can answer any call; protocol versions 2025-11-25, 2025-06-18, 2025-03-26 and 2024-11-05 |
 | Endpoint | `https://<your domain>/social-publisher/mcp` lists the tools of every registered platform; `/social-publisher/mcp/{platform}` (`instagram`, `youtube`, `linkedin`) lists only that platform's tools. Caddy already passes `/social-publisher/*` |
-| Module | `mcp`, package `com.socialpublisher.cloud.mcp`; it calls the service interfaces of `api`, never HTTP |
-| Version | The Spring AI release for Spring Boot 4 and the exact property keys are confirmed when coding |
+| Module | `mcp`, package `com.socialpublisher.cloud.mcp`; it calls the service interfaces of `api`, never HTTP, and reuses the REST mappers and the one error mapper (`ProblemMapper`) so the payloads and errors are the same |
 
 ## Sign-in
 - Every call to `/mcp` needs the header `X-API-Key`, the same key as the REST API (`APP_API_KEY`); without it the answer is `401` before any tool runs.
@@ -146,7 +145,7 @@ The common tools are `list_accounts`, `get_upload` and `list_uploads`. Both endp
 We set `author` and `lifecycleState`; the caller never sends them. `post_id` is the URN (`urn:li:share:123`).
 
 ## Where the text lives
-- Each tool's description and each field's description are the `description` of its `@McpTool` and `@McpToolParam`, written from the platform's own documentation ([knowledgebase](../knowledgebase/curl/)), shortened, and kept in this file in the same words.
+- Each tool's description is in `mcp/src/main/resources/mcp-tool-descriptions.json`, written from the platform's own documentation ([knowledgebase](../knowledgebase/curl/)), shortened, and kept in this file in the same words; a unit test fails if they differ. The field descriptions are in `ToolCatalog` and follow the tables above.
 - If the text of a tool changes, this file changes with it, as `api.md` and `social-publisher.yaml` do.
 
 ## Tests

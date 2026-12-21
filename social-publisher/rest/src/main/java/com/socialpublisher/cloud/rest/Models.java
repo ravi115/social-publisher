@@ -15,7 +15,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 
 /** Converts between generated models and domain types. */
-final class Models {
+public final class Models {
     private Models() {
     }
 
@@ -50,7 +50,7 @@ final class Models {
         return response;
     }
 
-    static AccountResponse account(Account a) {
+    public static AccountResponse account(Account a) {
         AccountResponse response = new AccountResponse();
         response.setId(a.id());
         response.setPlatform(Platform.valueOf(a.platform().name()));

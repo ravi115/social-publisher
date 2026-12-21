@@ -2,12 +2,12 @@
 
 Every test and its status, so we always know what is done. Statuses: **Pass**, **Fail**, **Pending** (to write or run), **TBD** (needs a decision or something outside our control). Update this file whenever a test is added or its result changes. The cases are described in [test](test.md) and the [LLD](lld.md#unit-tests).
 
-Last full run: 2026-12-20, on the final image: unit, mock and database tests; the API suite on H2 with LocalStack, on PostgreSQL and on MySQL; the 10 replica cases on 3 replicas. Nothing failed.
+Last full run: 2026-12-21, on the image with MCP: unit, mock and database tests; the API suite on H2 with LocalStack, on PostgreSQL and on MySQL; the 10 replica cases on 3 replicas. Nothing failed.
 Very large file: a 2.6 GB file through YouTube, LinkedIn and Instagram, 18 cases, 2026-12-20 (`BIG_FILE=… FEATURES=classpath:features/big`, see [test](test.md)). Instagram again with the 2.6 GB file and `INSTAGRAM_MAX_MB=4096`: 6 of 6 pass, the mock read all 2,612,603,800 bytes with the same SHA-256, one container, one post.
 
 | Pass | Fail | Pending | TBD | Total |
 |---|---|---|---|---|
-| 423 | 0 | 1 | 8 | 432 |
+| 435 | 0 | 1 | 3 | 439 |
 
 
 ## Mock platform self-tests (JUnit)
@@ -477,15 +477,15 @@ Very large file: a 2.6 GB file through YouTube, LinkedIn and Instagram, 18 cases
 | 415 | `api suite on PostgreSQL` | run.sh postgresql: the whole API suite | Pass |
 | 416 | `api suite on MySQL` | run.sh mysql: the whole API suite | Pass |
 
-## MCP tests (docs/mcp.md, design for review)
+## MCP tests (docs/mcp.md)
 
 | S. No | Test method name | Description | Status |
 |---|---|---|---|
-| 417 | `mcp › tools/list` | The 24 tools, each with a description, its fields and its annotations | TBD |
-| 418 | `mcp › no key` | A call without X-API-Key is 401 | TBD |
-| 419 | `mcp › one post tool per platform` | Reaches PUBLISHED on the mock | TBD |
-| 420 | `mcp › errors` | An EXPIRED account and a bad field give isError true | TBD |
-| 421 | `mcp › tool unit tests` | Each tool builds the same body as the REST call | TBD |
+| 417 | `mcp/protocol.feature › 24 tools` | With every platform registered `tools/list` has the 24 tools, each with its text, fields and annotations | Pass |
+| 418 | `mcp/protocol.feature › no key` | No key or a wrong key is 401 on `/mcp` and `/mcp/{platform}` (4 cases) | Pass |
+| 419 | `mcp/calls.feature › post tools` | One post tool per platform reaches PUBLISHED on the mock and is the same upload as through REST | Pass |
+| 420 | `mcp/calls.feature › errors` | An EXPIRED account is 409, another platform's account 400, a missing field 400, a platform refusal keeps its status (6 + 4 cases) | Pass |
+| 421 | `mcp › unit tests` | Each tool builds the same body as the REST call and calls the same service | Pass |
 
 ## Manual checks before a release
 
@@ -506,3 +506,15 @@ Very large file: a 2.6 GB file through YouTube, LinkedIn and Instagram, 18 cases
 | 430 | `EntityColumnsTest` | Every long-text column carries the long length (MySQL sizes text from length) | Pass |
 | 431 | `StructureTest` | The worker knows no platform; one connection pool | Pass |
 | 432 | `retry-platforms` | The retry and 4xx rules on YouTube and LinkedIn (8 cases) | Pass |
+
+## MCP tests, continued
+
+| S. No | Test method name | Description | Status |
+|---|---|---|---|
+| 433 | `McpProtocolTest` | Version negotiation, notifications, ping, unknown method, which tools show, `extra`, YouTube `notifySubscribers`, update and delete, paging limits, every error kind (17 cases) | Pass |
+| 434 | `McpControllerTest` | JSON or event-stream `Accept`, 202 for a notification, parse error, batch, `GET` and `DELETE` are 405, platform path in any case, unknown or unregistered platform is 404 (8 cases) | Pass |
+| 435 | `ToolCatalogTest` | 24 tools, names follow `<platform>_<action>`, every description is the one in `docs/mcp.md`, every field described, every tool but `list_accounts` needs `account_id`, hints (5 cases) | Pass |
+| 436 | `AuthFilterTest › mcp` | `/mcp` and `/mcp/{platform}` need the key; `/mcpx` is not covered | Pass |
+| 437 | `mcp/protocol.feature` | initialize, notification, no stream, ping, parse error, only registered or enabled platforms have tools, the platform endpoint has the common tools and that platform's only, a tool that is not offered cannot be called (15 cases) | Pass |
+| 438 | `mcp/calls.feature` | Accounts, Instagram reel, image, story, carousel, list and get, YouTube upload in pieces, list, get, change, delete and a second delete (404), LinkedIn text, images, poll, reshare, get, change, delete (15 cases) | Pass |
+| 439 | `real MCP client` | Claude Code's own MCP client against the image: initialize, `tools/list` (3, then 8 once YouTube is registered), `/mcp/youtube` lists 8, a tool call, an error answered as `isError` | Pass |

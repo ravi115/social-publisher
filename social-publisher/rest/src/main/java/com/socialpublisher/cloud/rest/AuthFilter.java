@@ -13,7 +13,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 import tools.jackson.databind.json.JsonMapper;
 
-/** Rejects unauthorized /api/** requests before any controller runs. */
+/** Rejects unauthorized /api/** and /mcp/** requests before any controller runs. */
 @Component
 public class AuthFilter extends OncePerRequestFilter {
     private static final Logger log = LoggerFactory.getLogger(AuthFilter.class);
@@ -29,7 +29,7 @@ public class AuthFilter extends OncePerRequestFilter {
     protected boolean shouldNotFilter(HttpServletRequest request) {
         // The path inside the application, already normalised by the container.
         String path = request.getServletPath() + (request.getPathInfo() == null ? "" : request.getPathInfo());
-        return !path.equals("/api") && !path.startsWith("/api/");
+        return !isUnder(path, "/api") && !isUnder(path, "/mcp");
     }
 
     @Override
@@ -51,5 +51,9 @@ public class AuthFilter extends OncePerRequestFilter {
         problem.put("status", 401);
         problem.put("detail", "Missing or wrong X-API-Key");
         response.getOutputStream().write(json.writeValueAsBytes(problem));
+    }
+
+    private static boolean isUnder(String path, String root) {
+        return path.equals(root) || path.startsWith(root + "/");
     }
 }
