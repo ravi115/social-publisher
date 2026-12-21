@@ -7,7 +7,7 @@ Very large file: a 2.6 GB file through YouTube, LinkedIn and Instagram, 18 cases
 
 | Pass | Fail | Pending | TBD | Total |
 |---|---|---|---|---|
-| 435 | 0 | 1 | 3 | 439 |
+| 437 | 0 | 1 | 1 | 439 |
 
 
 ## Mock platform self-tests (JUnit)
@@ -491,9 +491,9 @@ Very large file: a 2.6 GB file through YouTube, LinkedIn and Instagram, 18 cases
 
 | S. No | Test method name | Description | Status |
 |---|---|---|---|
-| 422 | `one real upload to YouTube` | Done by hand by the owner, after QA passes | TBD |
+| 422 | `one real upload to YouTube` | 2026-12-21: private 30 s clip and the 2.6 GB file, both `PUBLISHED`, read back as private, then deleted through the API | Pass |
 | 423 | `one real upload to LinkedIn` | Done by hand by the owner, after QA passes | TBD |
-| 424 | `one real upload to Instagram` | Done by hand by the owner, after QA passes | TBD |
+| 424 | `one real upload to Instagram` | 2026-12-21: image, reel and 3-image carousel `PUBLISHED`; the 2.6 GB 4K HEVC file as a reel is refused by Instagram with code 2207076, so a very large file is not accepted. The owner deletes the three posts in the app | Pass |
 | 425 | `UI against the real backend` | Uploads, Accounts, Developers pages and the phone layout looked at in a browser | Pending |
 
 ## Very large file (2.6 GB, BIG_FILE)
