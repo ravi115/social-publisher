@@ -9,7 +9,7 @@ An MCP server lets an AI client (Claude Code, Claude Desktop) upload and manage 
 |---|---|
 | Library | Spring AI MCP server, starter `spring-ai-starter-mcp-server-webmvc`, tools as `@McpTool` methods |
 | Transport | Streamable HTTP, **stateless** (`spring.ai.mcp.server.protocol=STATELESS`): no session, so any replica can answer any call |
-| Endpoint | `https://<your domain>/social-publisher/mcp` (the UI's Caddy already passes `/social-publisher/*`) |
+| Endpoint | `https://<your domain>/social-publisher/mcp` lists the tools of every registered platform; `/social-publisher/mcp/{platform}` (`instagram`, `youtube`, `linkedin`) lists only that platform's tools. Caddy already passes `/social-publisher/*` |
 | Module | `mcp`, package `com.socialpublisher.cloud.mcp`; it calls the service interfaces of `api`, never HTTP |
 | Version | The Spring AI release for Spring Boot 4 and the exact property keys are confirmed when coding |
 
@@ -32,7 +32,15 @@ or in `.mcp.json`:
 Locally Caddy uses its own certificate; if the client refuses it, use `http://localhost:8080/social-publisher/mcp`.
 
 ## What is exposed
-Only what is needed to upload and manage posts on the three platforms: 24 tools, and a 25th when file storage is set up.
+Only what is needed to upload and manage posts on the three platforms: 24 tools, and 2 more when file storage is set up.
+
+**Which tools a client sees** is decided by the endpoint it connects to:
+| Endpoint | `tools/list` |
+|---|---|
+| `/mcp` | The common tools, the file tools (if storage is set up) and the tools of **every registered platform**; a platform that is not registered or is disabled has no tools |
+| `/mcp/{platform}` | The common tools, the file tools (if storage is set up) and the tools of that platform only, for a client that uploads to one platform and wants a short list |
+
+The common tools are `list_accounts`, `get_upload` and `list_uploads`. Both endpoints are stateless and take the same `X-API-Key`; an unknown or unregistered platform in the path is `404`.
 
 | Not exposed | Why |
 |---|---|
@@ -45,7 +53,7 @@ Only what is needed to upload and manage posts on the three platforms: 24 tools,
 - **`extra`** (object, optional) on every upload and change tool: any other field the platform's API takes, passed unchanged. It cannot replace a field we set.
 - **Uploads are asynchronous.** A post tool answers `{upload_id, status}` at once; call `get_upload` until `PUBLISHED` or `FAILED` (a reel takes about a minute, a long video longer).
 - **Posting twice posts twice.** There is no duplicate check; do not repeat a post tool after an answer.
-- **Files are public HTTPS links** that answer a plain `GET` and give the file's size; `create_file_links` makes one on your own bucket.
+- **Files are public HTTPS links** that answer a plain `GET` and give the file's size; `request_file_upload` makes one on your own bucket.
 - **Errors** are a tool result with `isError: true` and the REST error body (`source`, `status`, `detail`, `platform_error`); nothing is hidden or reworded.
 - **Annotations** tell the client what is safe: `readOnlyHint` on get and list, `destructiveHint` on delete, `idempotentHint` on change.
 - **The descriptions are for the model**: what it does, what is required, the platform's limits in one line, and the safe way to use it.
@@ -62,9 +70,10 @@ Only what is needed to upload and manage posts on the three platforms: 24 tools,
 ### Files (optional)
 | Tool | Description (what the model reads) | Fields |
 |---|---|---|
-| `create_file_links` | Gives a link to upload a file and a link to read it. `PUT` the bytes to `upload_url` with `upload_headers`, then use `file_url` as `video_url`, `image_url` and so on in a post tool. A link works 60 minutes to upload, 24 hours to read; one `PUT` takes up to 5 GB. | `file_name`, `content_type`, `expires_minutes` |
+| `request_file_upload` | Asks for links to put a file on the owner's bucket so a post tool can use it. `storage_type` is `S3` or `R2`, the bucket that gets the file (optional when only one is set up). Needs `file_name` and `size` in bytes. Up to 100 MB the answer has one `upload_url`: `PUT` the bytes to it with `upload_headers`. Above that the answer has `multipart.parts`: `PUT` each part (`part_size` bytes, the last the rest) to its `url`, keep each answer's `ETag`, then call `complete_file_upload`. Either way, use `file_url` as `video_url`, `image_url` and so on in a post tool. | `storage_type`, `file_name`, `content_type`, `size`, `expires_minutes` |
+| `complete_file_upload` | Finishes a multipart upload after every part is sent; not needed for an upload with one `upload_url`. Needs `key` and `upload_id` from `request_file_upload`, and `parts`, each with `part_number` and the `etag` the part's `PUT` returned. The file cannot be read before this call. | `storage_type`, `key`, `upload_id`, `parts` |
 
-The tool exists only when `APP_STORAGE_*` is set ([file links](api.md#file-links)); otherwise it is not in `tools/list`.
+The two tools exist only when at least one storage type is set up (`APP_STORAGE_<TYPE>_*`, [file links](api.md#file-links)); otherwise they are not in `tools/list`. The description of `storage_type` names the types that are set up.
 
 ### Instagram
 | Tool | Description (what the model reads) |
@@ -150,5 +159,5 @@ We set `author` and `lifecycleState`; the caller never sends them. `post_id` is 
 
 ## Tests
 - **Unit:** each tool maps its fields to the same body the REST call builds and calls the same service; the descriptions are present and none is empty.
-- **API (Karate, real image):** `tools/list` returns the 24 tools (25 with storage set) with their annotations; a call without the key is `401`; one post tool per platform reaches `PUBLISHED` on the mock; an `EXPIRED` account and a bad field give `isError: true`.
-- **File links:** on LocalStack S3 the call returns two links; a `PUT` to `upload_url` and a `GET` of `file_url` give the same bytes (SHA-256); without storage the REST call is `503` and the tool is absent.
+- **API (Karate, real image):** `tools/list` returns the 24 tools (26 with storage set) on `/mcp`, only one platform's and the common ones on `/mcp/{platform}`, with their annotations; a call without the key is `401`; one post tool per platform reaches `PUBLISHED` on the mock; an `EXPIRED` account and a bad field give `isError: true`.
+- **File links (LocalStack S3, and R2 where a key exists):** a 20 MB file goes by one `PUT` and a `GET` of `file_url` gives the same SHA-256; a 250 MB file goes by parts, is unreadable before `complete_file_upload` and identical after it; a lost part is sent again alone; an unknown `storage_type` is `400` and lists the configured ones; with no storage the REST calls are `503` and the two tools are absent.

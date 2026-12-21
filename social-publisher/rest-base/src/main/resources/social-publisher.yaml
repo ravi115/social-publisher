@@ -17,7 +17,7 @@ tags:
 - name: Upload
   description: Status and list of uploads, for every platform
 - name: Files
-  description: Optional links to put a file on the owner's S3 or R2 bucket
+  description: Optional links to put a file on the owner's S3 or R2 bucket, in one PUT or in parts
 - name: Instagram
   description: Post to Instagram and read posts
 - name: YouTube
@@ -260,24 +260,45 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/ServerError' }
-  /api/files/links:
+  /api/files/upload-requests:
     post:
       tags: [Files]
-      operationId: createFileLinks
-      summary: A link to upload a file to the bucket and a link a platform can read it from
+      operationId: requestFileUpload
+      summary: Links to upload a file to the S3 or R2 bucket and a link a platform can read it from
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/FileLinksRequest' }
+            schema: { $ref: '#/components/schemas/FileUploadRequest' }
       responses:
         '200':
-          description: The two links
+          description: One upload link up to 100 MB, else the links of the parts; and the link to read the file
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/FileLinks' }
+              schema: { $ref: '#/components/schemas/FileUpload' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        '500': { $ref: '#/components/responses/ServerError' }
+  /api/files/upload-requests/complete:
+    post:
+      tags: [Files]
+      operationId: completeFileUpload
+      summary: Finish a multipart upload
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FileUploadComplete' }
+      responses:
+        '200':
+          description: The file is in the bucket
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FileUploaded' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/Unavailable' }
         '500': { $ref: '#/components/responses/ServerError' }
   /api/accounts/{id}/instagram/reels:
@@ -756,23 +777,66 @@ components:
     UploadStatus:
       type: string
       enum: [ACCEPTED, PROCESSING, PUBLISHING, PUBLISHED, FAILED]
-    FileLinksRequest:
+    StorageType:
+      type: string
+      enum: [S3, R2]
+      description: Which configured bucket; optional when only one is configured
+    FileUploadRequest:
       type: object
-      required: [file_name]
+      required: [file_name, size]
       properties:
+        storage_type: { $ref: '#/components/schemas/StorageType' }
         file_name: { type: string, maxLength: 200 }
         content_type: { type: string }
-        expires_minutes: { type: integer, minimum: 1, maximum: 10080, default: 1440 }
-    FileLinks:
+        size: { type: integer, format: int64, minimum: 1, description: Bytes; over 100 MB gives a multipart upload }
+        expires_minutes: { type: integer, minimum: 1, maximum: 10080, default: 1440, description: How long file_url works }
+    FileUpload:
       type: object
-      required: [key, upload_url, upload_expires_at, file_url, file_expires_at]
+      required: [storage_type, key, file_url, file_expires_at]
       properties:
+        storage_type: { $ref: '#/components/schemas/StorageType' }
         key: { type: string }
-        upload_url: { type: string, format: uri }
+        upload_url: { type: string, format: uri, description: One PUT; absent for a multipart upload }
         upload_headers: { type: object, additionalProperties: { type: string } }
         upload_expires_at: { type: string, format: date-time }
         file_url: { type: string, format: uri }
         file_expires_at: { type: string, format: date-time }
+        multipart:
+          type: object
+          required: [upload_id, part_size, upload_expires_at, parts]
+          properties:
+            upload_id: { type: string }
+            part_size: { type: integer, format: int64 }
+            upload_expires_at: { type: string, format: date-time }
+            parts:
+              type: array
+              items:
+                type: object
+                required: [part_number, url]
+                properties:
+                  part_number: { type: integer, minimum: 1 }
+                  url: { type: string, format: uri }
+    FileUploadComplete:
+      type: object
+      required: [key, upload_id, parts]
+      properties:
+        storage_type: { $ref: '#/components/schemas/StorageType' }
+        key: { type: string }
+        upload_id: { type: string }
+        parts:
+          type: array
+          items:
+            type: object
+            required: [part_number, etag]
+            properties:
+              part_number: { type: integer, minimum: 1 }
+              etag: { type: string }
+    FileUploaded:
+      type: object
+      required: [key, size]
+      properties:
+        key: { type: string }
+        size: { type: integer, format: int64 }
     UploadAccepted:
       type: object
       required: [upload_id, status]
