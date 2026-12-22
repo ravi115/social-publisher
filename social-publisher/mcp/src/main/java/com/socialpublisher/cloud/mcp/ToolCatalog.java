@@ -93,7 +93,7 @@ class ToolCatalog {
     private void instagramTools() {
         Schema reel = Schema.fields().account()
                 .text("video_url", true, "Public link to the video")
-                .text("caption", false, "Text under the post; at most 2,200 characters, 30 hashtags, 20 mentions")
+                .text("caption", false, "Text under the post; the platform checks its length")
                 .text("cover_url", false, "Cover picture (JPEG, 8 MB); wins over thumb_offset")
                 .number("thumb_offset", false, "Take the cover from this millisecond of the video")
                 .flag("share_to_feed", false, "true also shows the reel in the profile grid; false only in the Reels tab")

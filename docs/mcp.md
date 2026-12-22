@@ -69,7 +69,7 @@ The common tools are `list_accounts`, `get_upload` and `list_uploads`. Both endp
 ### Instagram
 | Tool | Description (what the model reads) |
 |---|---|
-| `instagram_post_reel` | Posts a reel from a public video link. Needs `video_url` (MP4 or MOV, 3 s to 15 min, 300 MB, 9:16 best). Cannot be changed or deleted afterwards. |
+| `instagram_post_reel` | Posts a reel from a public video link. Needs `video_url`; the platform checks the file. Cannot be changed or deleted afterwards. |
 | `instagram_post_image` | Posts a picture from a public link. Needs `image_url` (JPEG only, 8 MB, shape 4:5 to 1.91:1). |
 | `instagram_post_story` | Posts a story that disappears after 24 hours. Needs exactly one of `image_url` or `video_url`. A story has no caption or text: put text in the picture. |
 | `instagram_post_carousel` | Posts 2 to 20 pictures and videos as one post. Needs `items`, each with exactly one of `image_url` or `video_url`. |
@@ -79,7 +79,7 @@ The common tools are `list_accounts`, `get_upload` and `list_uploads`. Both endp
 **Reel fields.** `account_id` and `video_url` are required.
 | Field | Meaning |
 |---|---|
-| `caption` | Text under the post; at most 2,200 characters, 30 hashtags, 20 mentions |
+| `caption` | Text under the post; the platform checks its length |
 | `cover_url` | Cover picture (JPEG, 8 MB); wins over `thumb_offset` |
 | `thumb_offset` | Take the cover from this millisecond of the video |
 | `share_to_feed` | `true` also shows the reel in the profile grid; `false` only in the Reels tab |
@@ -123,7 +123,7 @@ The common tools are `list_accounts`, `get_upload` and `list_uploads`. Both endp
 |---|---|
 | `linkedin_post_text` | Posts text. Needs `commentary`. |
 | `linkedin_post_images` | Posts 1 to 20 pictures (JPG, PNG, GIF). Needs `images`, each with `image_url` and optional `altText`. |
-| `linkedin_post_video` | Posts a video (MP4, 3 s to 30 min, up to 500 MB). Needs `video_url`; optional `title`, `thumbnail_url`, `captions_url` (SRT, English). |
+| `linkedin_post_video` | Posts a video. Needs `video_url`; the platform checks the file; optional `title`, `thumbnail_url`, `captions_url` (SRT, English). |
 | `linkedin_post_document` | Posts a document (PDF, PPT, PPTX, DOC, DOCX; 100 MB, 300 pages). Needs `document_url` and `title`. |
 | `linkedin_post_article` | Posts a link with a card. Needs `article.source`; LinkedIn does not read the page, so send `title`, `description` and `thumbnail_url` yourself. |
 | `linkedin_post_poll` | Posts a poll: a question of up to 140 characters and 2 to 4 options of up to 30. A poll cannot be edited later. |
