@@ -145,6 +145,8 @@ X-API-Key: <key>
 ```
 **Response** `204`
 
+Errors are `application/problem+json`; a client that sends `Accept: application/json` receives them too.
+
 ### Errors
 | Status | When |
 |---|---|

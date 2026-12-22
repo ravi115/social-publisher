@@ -39,3 +39,11 @@ Feature: authorization
       | swagger-ui/index.html  |
       | social-publisher.yaml  |
       | actuator/health        |
+
+  Scenario: a client that accepts only application/json still gets the error
+    Given path 'api/accounts/00000000-0000-0000-0000-000000000000/youtube/videos/none'
+    And header X-API-Key = auth['X-API-Key']
+    And header Accept = 'application/json'
+    When method delete
+    Then status 404
+    And match response.status == 404
