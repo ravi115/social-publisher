@@ -2,6 +2,8 @@
 
 Two images: the API (`tomcat:11.0-jre25-temurin`) and the UI (Caddy, which serves HTTPS and passes `/social-publisher/*` to the API).
 
+Ready-made images: `ravi115ranjan/social-publisher` and `ravi115ranjan/social-publisher-ui` on Docker Hub; the run steps are in [dockerhub](dockerhub.md). To build them yourself:
+
 ```bash
 (cd social-publisher && gradle build && docker build -t social-publisher .)
 docker build -t social-publisher-ui social-publisher-ui
@@ -40,4 +42,4 @@ https://localhost/social-publisher/callback/linkedin
 https://localhost/social-publisher/callback/instagram
 ```
 
-For public use replace `localhost` with your domain. `foremo.duckdns.org` is this project owner's test address; it needs ports 80 and 443 forwarded to the machine.
+For public use replace `localhost` with your domain. The domain must point to the machine, with ports 80 and 443 forwarded to it.
